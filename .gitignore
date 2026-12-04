@@ -1,5 +1,22 @@
-node_modules/
+# python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
+
+# 환경 변수 (API 키 등 비밀값)
 .env
+.env.*
+!.env.example
+
+# Node
+node_modules/
 dist/
+build/
+*.log
+
+# 에디터 / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

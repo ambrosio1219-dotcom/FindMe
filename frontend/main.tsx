@@ -1,104 +1,114 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { api, ApiError } from "./api";
+import { LoginForm } from "./LoginForm";
+import "./style.css";
 
-type Message = { role: string; text: string };
+type Message = { role: "나" | "내비서" | "오류"; text: string };
 
-type ChatResponse = { answer: string };
-
-function App() {
+function Chat({ email, onLogout }: { email: string; onLogout: () => void }) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
-  const [sending, setSending] = useState(false);
-
-  const conversation = useRef<HTMLElement>(null);
+  const [pending, setPending] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const log = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const panel = conversation.current;
-    if (panel) panel.scrollTop = panel.scrollHeight;
-  }, [messages, sending]);
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, pending]);
 
-  async function sendQuestion(event: FormEvent<HTMLFormElement>) {
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
-    if (!text || sending) return;
-
-    setMessages((previous) => [...previous, { role: "나", text }]);
+    if (!text || pending || loggingOut) return;
     setQuestion("");
-    setSending(true);
-
+    setPending(true);
+    setMessages((items) => [...items, { role: "나", text }]);
     try {
-      const response = await fetch("http://127.0.0.1:8080/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
-      });
-      if (!response.ok) throw new Error("요청 실패");
-
-      const { answer }: ChatResponse = await response.json();
-      setMessages((previous) => [
-        ...previous,
-        { role: "내비서", text: answer },
-      ]);
-    } catch {
-      setMessages((previous) => [
-        ...previous,
-        { role: "오류", text: "백엔드에 연결할 수 없습니다." },
-      ]);
+      const { answer } = await api<{ answer: string }>("/chat", { question: text });
+      setMessages((items) => [...items, { role: "내비서", text: answer }]);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onLogout();
+        return;
+      }
+      setMessages((items) => [...items, {
+        role: "오류", text: error instanceof Error ? error.message : "응답 오류",
+      }]);
     } finally {
-      setSending(false);
+      setPending(false);
+    }
+  }
+
+  async function logout() {
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await api("/logout", {});
+      onLogout();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "로그아웃 오류");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
   return (
-    <main style={{ display: "flex", flexDirection: "column", height: "calc(100dvh - 16px)", maxWidth: 760, marginInline: "auto", paddingInline: 12, boxSizing: "border-box", fontFamily: "system-ui, sans-serif" }}>
-      <h1>내비서</h1>
-      <section
-        ref={conversation}
-        role="log"
-        aria-label="대화 기록"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowWrap: "anywhere" }}
-      >
+    <main className="chat">
+      <header>
+        <h1>내비서</h1>
+        <div className="account">
+          <span>{email}</span>
+          <button type="button" onClick={logout} disabled={pending || loggingOut}>
+            {loggingOut ? "로그아웃 중…" : "로그아웃"}
+          </button>
+        </div>
+        {logoutError && <p role="alert">{logoutError}</p>}
+      </header>
+      <section ref={log} role="log" aria-label="대화 기록">
+        {messages.length === 0 && (
+          <div>
+            <p>나라의 수도나 통화, 태양계 행성의 순서를 물어보세요.</p>
+            <ul>
+              <li>한국의 수도는 어디야?</li>
+              <li>영국의 통화는 뭐야?</li>
+              <li>지구는 몇 번째 행성인가?</li>
+            </ul>
+          </div>
+        )}
         {messages.map((message, index) => (
           <article
             key={index}
             aria-label={message.role === "나" ? "내 질문" : message.role}
-            style={{
-              marginBlock: message.role === "나" ? "24px 12px" : "0 24px",
-              whiteSpace: "pre-wrap",
-              lineHeight: 1.6,
-              ...(message.role === "나" && {
-                width: "fit-content",
-                maxWidth: "80%",
-                marginLeft: "auto",
-                background: "#edf2f7",
-                borderRadius: 12,
-                padding: "8px 12px",
-              }),
-            }}
+            className={message.role === "나" ? "question" : ""}
           >
             {message.role !== "나" && <strong>{message.role}</strong>}
             <div>{message.text}</div>
           </article>
         ))}
-        {sending && <p>내비서가 답변을 준비하고 있습니다.</p>}
+        {pending && <p>내비서가 답변을 준비하고 있습니다.</p>}
       </section>
-      <form onSubmit={sendQuestion} style={{ display: "flex", alignItems: "center", gap: 8, paddingBlock: 8 }}>
+      <form onSubmit={send}>
         <label htmlFor="question">질문</label>
-        <input
-          id="question"
-          placeholder="한국 수도는 어디야?"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          required
-          style={{ flex: 1, minWidth: 0 }}
-        />
-        <button disabled={sending} type="submit">
-          {sending ? "응답 대기 중" : "보내기"}
-        </button>
+        <input id="question" placeholder="질문을 입력하세요." value={question}
+          onChange={(event) => setQuestion(event.target.value)} required />
+        <button type="submit" disabled={pending || loggingOut}>보내기</button>
       </form>
     </main>
   );
+}
+
+function App() {
+  const [email, setEmail] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    api<{ email: string }>("/me").then((user) => setEmail(user.email), () => setEmail(null));
+  }, []);
+
+  if (email === undefined) return <main className="login-screen"><p role="status">로그인 상태 확인 중…</p></main>;
+  if (!email) return <LoginForm onLogin={setEmail} />;
+  return <Chat email={email} onLogout={() => setEmail(null)} />;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
