@@ -4,7 +4,7 @@
 
 ## 프로젝트
 
-- **SLM**: 로그인한 사용자만 쓰는 규칙 기반 챗봇 (수도 / 행성 순서 / 화폐 질문)
+- **FindMe**: 로그인한 사용자만 쓰는 규칙 기반 챗봇 (수도 / 행성 순서 / 화폐 질문)
 - `frontend/`: React 19 + Vite + TypeScript + Tailwind v4 + shadcn/ui(new-york-v4) → `http://127.0.0.1:5173`
 - `backend/`: FastAPI (`main.py`) → `http://127.0.0.1:8080`
 - Supabase: 인증(Auth). 데이터 저장(DB)도 Supabase를 쓴다.

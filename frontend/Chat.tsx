@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import { api, ApiError } from "./api";
 
-type Message = { role: "나" | "SLM" | "오류"; text: string };
+type Message = { role: "나" | "FindMe" | "오류"; text: string };
 
 export function Chat({ email, onLogout }: { email: string; onLogout: () => void }) {
   const [question, setQuestion] = useState("");
@@ -25,7 +25,7 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
     setMessages((items) => [...items, { role: "나", text }]);
     try {
       const { answer } = await api<{ answer: string }>("/chat", { question: text });
-      setMessages((items) => [...items, { role: "SLM", text: answer }]);
+      setMessages((items) => [...items, { role: "FindMe", text: answer }]);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         onLogout();
@@ -55,7 +55,7 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
   return (
     <main className="chat">
       <header>
-        <h1>SLM</h1>
+        <h1>FindMe</h1>
         <div className="account">
           <span>{email}</span>
           <button type="button" onClick={logout} disabled={pending || loggingOut}>
@@ -85,7 +85,7 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
             <div>{message.text}</div>
           </article>
         ))}
-        {pending && <p>SLM이 답변을 준비하고 있습니다.</p>}
+        {pending && <p>FindMe가 답변을 준비하고 있습니다.</p>}
       </section>
       <form onSubmit={send}>
         <label htmlFor="question">질문</label>

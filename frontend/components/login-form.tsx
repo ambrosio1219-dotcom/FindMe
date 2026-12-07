@@ -53,7 +53,7 @@ export function LoginForm({
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1>SLM 로그인</h1>
+            <h1>FindMe 로그인</h1>
           </CardTitle>
           <CardDescription>등록된 이메일로 로그인하세요.</CardDescription>
         </CardHeader>
