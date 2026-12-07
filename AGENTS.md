@@ -38,15 +38,16 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 
 ### 백엔드 (`backend/main.py`)
 
-- Supabase 호출은 백엔드에서만 한다. 주소와 키는 `backend/.env`의 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`에서 읽는다.
+- Supabase 호출은 백엔드에서만 한다. 주소와 키는 `backend/.env`의 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`에서 읽는다. 관리자 이메일은 같은 파일의 `ADMIN_EMAIL`에서 읽는다.
 - 인증 호출은 기존 `auth_request()`를 쓴다. DB 호출(`/rest/v1/...`)이 필요해지면 같은 방식의 함수를 하나 두고 그 함수로만 호출한다.
 - 사용자 데이터를 읽고 쓸 때는 로그인한 사용자의 access token(쿠키)을 `Authorization: Bearer`로 보내 Supabase RLS가 적용되게 한다. RLS를 우회하는 `service_role`(secret) 키는 쓰지 않는다.
 - 입력은 Pydantic 모델로 검증한 뒤 Supabase로 보낸다.
 - 출력은 프론트에 필요한 필드만 골라서 돌려준다. Supabase 응답 원문, 토큰, 내부 에러 메시지를 그대로 넘기지 않는다.
-  예: `/login`은 토큰을 쿠키에 담고 본문으로는 `{"email": ...}`만 반환한다.
+  예: `/login`은 토큰을 쿠키에 담고 본문으로는 `{"email": ..., "is_admin": ...}`만 반환한다.
 - 새 엔드포인트를 만들 때:
   - 사용자 데이터를 다루면 `Depends(current_user)`를 건다.
   - 상태를 바꾸는 POST에는 `Depends(require_frontend)`를 건다.
+  - 관리자 전용이면 `current_user`의 이메일을 `is_admin()`으로 확인하고, 아니면 403을 낸다. 프론트에서 화면을 숨기는 것만으로 막지 않는다.
   - 프론트 주소가 바뀌면 `FRONTEND_ORIGINS`도 같이 고친다.
 - OAuth(Google 로그인 등)처럼 리다이렉트가 필요한 기능도 시작과 콜백을 백엔드 엔드포인트가 처리하고, 토큰은 백엔드가 쿠키로 설정한다.
 
@@ -54,8 +55,8 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 
 | 경로 | 하는 일 | Supabase 호출 |
 |---|---|---|
-| `POST /login` | 이메일·비밀번호 로그인, 토큰을 httpOnly 쿠키로 설정 | `/auth/v1/token` |
-| `GET /me` | 쿠키 토큰으로 로그인 사용자 확인 | `/auth/v1/user` |
+| `POST /login` | 이메일·비밀번호 로그인, 토큰을 httpOnly 쿠키로 설정, 본문은 이메일과 관리자 여부 | `/auth/v1/token` |
+| `GET /me` | 쿠키 토큰으로 로그인 사용자와 관리자 여부 확인 | `/auth/v1/user` |
 | `POST /logout` | 세션 종료, 쿠키 삭제 | `/auth/v1/logout` |
 | `POST /chat` | 규칙 기반 답변 (로그인 필요) | 인증 확인만 |
 

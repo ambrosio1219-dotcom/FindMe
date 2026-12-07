@@ -4,12 +4,11 @@ import { api, ApiError } from "./api";
 
 type Message = { role: "나" | "FindMe" | "오류"; text: string };
 
-export function Chat({ email, onLogout }: { email: string; onLogout: () => void }) {
+// 로그아웃 버튼은 모든 페이지 공통 메뉴(main.tsx SiteNav)에 있음. onLogout은 세션이 끊겼을(401) 때 부름
+export function Chat({ onLogout }: { onLogout: () => void }) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [pending, setPending] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
   const log = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -19,7 +18,7 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
   async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
-    if (!text || pending || loggingOut) return;
+    if (!text || pending) return;
     setQuestion("");
     setPending(true);
     setMessages((items) => [...items, { role: "나", text }]);
@@ -39,30 +38,10 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
     }
   }
 
-  async function logout() {
-    setLoggingOut(true);
-    setLogoutError("");
-    try {
-      await api("/logout", {});
-      onLogout();
-    } catch (error) {
-      setLogoutError(error instanceof Error ? error.message : "로그아웃 오류");
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   return (
     <main className="chat">
       <header>
         <h1>FindMe</h1>
-        <div className="account">
-          <span>{email}</span>
-          <button type="button" onClick={logout} disabled={pending || loggingOut}>
-            {loggingOut ? "로그아웃 중…" : "로그아웃"}
-          </button>
-        </div>
-        {logoutError && <p role="alert">{logoutError}</p>}
       </header>
       <section ref={log} role="log" aria-label="대화 기록">
         {messages.length === 0 && (
@@ -91,7 +70,7 @@ export function Chat({ email, onLogout }: { email: string; onLogout: () => void 
         <label htmlFor="question">질문</label>
         <input id="question" placeholder="질문을 입력하세요." value={question}
           onChange={(event) => setQuestion(event.target.value)} required />
-        <button type="submit" disabled={pending || loggingOut}>보내기</button>
+        <button type="submit" disabled={pending}>보내기</button>
       </form>
     </main>
   );

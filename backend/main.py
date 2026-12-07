@@ -87,6 +87,12 @@ def require_frontend(request: Request):
         raise HTTPException(403, "허용되지 않은 요청입니다.")
 
 
+def is_admin(email: str) -> bool:
+    # 관리자 이메일은 backend/.env의 ADMIN_EMAIL (비밀번호 확인은 Supabase 로그인이 담당)
+    admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    return bool(admin_email) and email.lower() == admin_email
+
+
 async def auth_request(method: str, path: str, *, token=None, body=None):
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
@@ -133,12 +139,13 @@ async def login(data: Credentials, response: Response):
         COOKIE, session["access_token"], httponly=True, samesite="lax",
         max_age=session["expires_in"],
     )
-    return {"email": session["user"]["email"]}
+    email = session["user"]["email"]
+    return {"email": email, "is_admin": is_admin(email)}
 
 
 @app.get("/me")
 async def me(user=Depends(current_user)):
-    return {"email": user["email"]}
+    return {"email": user["email"], "is_admin": is_admin(user["email"])}
 
 
 @app.post("/logout", dependencies=[Depends(require_frontend)])

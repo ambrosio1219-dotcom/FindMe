@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { cn } from "cn";
 
-import { api } from "@/api";
+import { api, type User } from "@/api";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,7 +24,7 @@ export function LoginForm({
   onLogin,
   className,
   ...props
-}: React.ComponentProps<"div"> & { onLogin: (email: string) => void }) {
+}: React.ComponentProps<"div"> & { onLogin: (user: User) => void }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -36,11 +36,11 @@ export function LoginForm({
     setPending(true);
 
     try {
-      const user = await api<{ email: string }>("/login", {
+      const user = await api<User>("/login", {
         email: fields.get("email"),
         password: fields.get("password"),
       });
-      onLogin(user.email);
+      onLogin(user);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");
     } finally {

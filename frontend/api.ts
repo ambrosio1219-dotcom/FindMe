@@ -1,3 +1,6 @@
+// /login, /me 응답: 로그인한 사용자와 관리자 여부(백엔드가 판단)
+export type User = { email: string; is_admin: boolean };
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);

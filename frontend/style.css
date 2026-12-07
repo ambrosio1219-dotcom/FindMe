@@ -38,8 +38,11 @@
 
   .chat h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
 
+  /* 공통 메뉴(main.tsx) 아래 남은 높이를 채움 */
   .chat {
-    height: 100dvh;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
     max-width: 760px;
     margin-inline: auto;
     display: grid;
@@ -57,25 +60,6 @@
     gap: 12px;
     border-bottom: 1px solid #ddd;
   }
-
-  .account {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    color: #525252;
-    font-size: 0.875rem;
-    overflow-wrap: anywhere;
-  }
-
-  .account button {
-    border-color: #888;
-    background: #fff;
-    color: #171717;
-  }
-
-  .chat header [role="alert"] { width: 100%; margin: 0; }
 
   .chat section {
     overflow-y: auto;
