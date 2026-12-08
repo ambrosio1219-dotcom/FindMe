@@ -94,4 +94,19 @@
     gap: 8px;
     border-top: 1px solid #ddd;
   }
+
+  /* 다크 모드(html.dark): 위의 고정 색을 index.css .dark 테마 색으로 바꿈. 라이트 모드는 위 값 그대로 */
+  .dark { color-scheme: dark; }
+  .dark body { background: var(--muted); color: var(--foreground); }
+  .dark .chat { background: var(--background); }
+  .dark .chat header, .dark .chat form { border-color: var(--border); }
+  .dark .chat button, .dark .chat .question {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .dark .chat input { border-color: var(--input); background: var(--background); color: var(--foreground); }
+  .dark .chat :focus-visible { outline-color: var(--ring); }
+  .dark .chat article { background: var(--muted); }
+  .dark .chat section p { color: var(--muted-foreground); }
 }
