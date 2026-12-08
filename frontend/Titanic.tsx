@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Ship } from "lucide-react";
+import { api } from "./api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,12 +13,8 @@ import { Separator } from "@/components/ui/separator";
 // 백엔드 연동 전이라 아래 숫자는 모두 더미값. 나중에 백엔드(머신러닝 결과) 응답으로 바꿀 자리
 const STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
 const CURRENT_STEP = 0;
-const STATS = [
-  { label: "학습 데이터", value: "891명" },
-  { label: "테스트 데이터", value: "418명" },
-  { label: "학습 데이터 생존자", value: "342명" },
-  { label: "학습 데이터 생존율", value: "38.4%" },
-];
+// 통계 4칸은 백엔드 GET /titanic(backend/titanic/controller/titanic_controller.py의 get_titanic)에서 받아옴
+type Stat = { label: string; value: number };
 const MODELS = [
   { name: "Logistic Regression", accuracy: 79 },
   { name: "Decision Tree", accuracy: 77 },
@@ -26,6 +24,12 @@ const MODELS = [
 
 // 타이타닉 생존자 예측 대시보드 (타이타닉 페이지 히어로 사진 아래)
 export function TitanicDashboard() {
+  const [stats, setStats] = useState<Stat[]>([]);
+  const [statsError, setStatsError] = useState("");
+  useEffect(() => {
+    api<Stat[]>("/titanic").then(setStats, (error: Error) => setStatsError(error.message));
+  }, []);
+
   return (
     <Card className="mx-auto w-full max-w-5xl">
       <CardHeader>
@@ -54,8 +58,9 @@ export function TitanicDashboard() {
           ))}
         </ol>
 
+        {statsError && <p role="alert" className="text-sm text-destructive">{statsError}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {STATS.map((stat) => (
+          {stats.map((stat) => (
             <div key={stat.label} className="rounded-lg border p-4">
               <p className="text-sm text-muted-foreground">{stat.label}</p>
               <p className="mt-1 text-2xl font-bold">{stat.value}</p>

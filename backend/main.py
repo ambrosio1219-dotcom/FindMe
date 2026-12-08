@@ -8,6 +8,8 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from titanic.controller.titanic_controller import router as titanic_router
+
 load_dotenv(Path(__file__).with_name(".env"))
 
 app = FastAPI()
@@ -20,6 +22,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+app.include_router(titanic_router)  # GET /titanic (titanic/controller/titanic_controller.py)
 
 CAPITALS = {
     "한국": "서울",
