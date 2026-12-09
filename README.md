@@ -4,7 +4,7 @@
 
 ## 구성
 - backend: FastAPI (`backend/main.py`) → `http://127.0.0.1:8080`
-- frontend: React + Vite + TS → `http://127.0.0.1:5173`
+- frontend: Next.js 16(App Router) + React 19 + TS + Tailwind v4 + shadcn/ui + zustand → `http://127.0.0.1:5173`
 - 인증: Supabase Auth (이메일/비밀번호)
 - 챗봇: 정규식 규칙 기반, 수도 / 행성 순서 / 화폐 질문만 답변
 

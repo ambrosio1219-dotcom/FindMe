@@ -1,6 +1,8 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import { Ship } from "lucide-react";
-import { api } from "./api";
+import { api, ApiError } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +17,17 @@ const STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"
 const CURRENT_STEP = 0;
 // 통계 4칸은 백엔드 GET /titanic(backend/titanic/controller/titanic_controller.py의 get_titanic)에서 받아옴
 type Stat = { label: string; value: number };
+// 타이타닉 사주: 백엔드 GET /titanic/fortune?pclass=1~3 이 돌려주는 회원 한 명의 결과
+// 나의 생존 가능성 예측(GET /titanic/predict)도 같은 모양으로 돌려줌
+type Fortune = {
+  name: string;
+  sex: string;
+  age: number;
+  survival_rate: number;
+  result: string;
+  similar_count: number;
+  similar_survived: number;
+};
 const MODELS = [
   { name: "Logistic Regression", accuracy: 79 },
   { name: "Decision Tree", accuracy: 77 },
@@ -29,6 +42,28 @@ export function TitanicDashboard() {
   useEffect(() => {
     api<Stat[]>("/titanic").then(setStats, (error: Error) => setStatsError(error.message));
   }, []);
+
+  // 사주: 고른 등급이 바뀔 때마다 백엔드에 다시 물어봄
+  const [pclass, setPclass] = useState("1");
+  const [fortunes, setFortunes] = useState<Fortune[]>([]);
+  const [fortuneError, setFortuneError] = useState("");
+  useEffect(() => {
+    api<Fortune[]>(`/titanic/fortune?pclass=${pclass}`).then(setFortunes, (error: Error) => setFortuneError(error.message));
+  }, [pclass]);
+
+  // 나의 생존 가능성 예측: 성별·나이·등급을 고르고 버튼을 누르면 백엔드에 물어봄
+  const [sex, setSex] = useState("female");
+  const [age, setAge] = useState("25");
+  const [myPclass, setMyPclass] = useState("1");
+  const [prediction, setPrediction] = useState<Fortune | null>(null);
+  const [predictError, setPredictError] = useState("");
+  function predict() {
+    setPredictError("");
+    api<Fortune>(`/titanic/predict?sex=${sex}&age=${age}&pclass=${myPclass}`).then(setPrediction, (error: Error) =>
+      // 성별·등급은 목록에서 고르므로 422(잘못된 입력)는 나이 때문
+      setPredictError(error instanceof ApiError && error.status === 422 ? "나이는 0~100 사이의 정수로 입력해 주세요." : error.message),
+    );
+  }
 
   return (
     <Card className="mx-auto w-full max-w-5xl">
@@ -95,7 +130,7 @@ export function TitanicDashboard() {
             <CardContent className="flex flex-col gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="titanic-sex">성별</Label>
-                <Select defaultValue="female">
+                <Select value={sex} onValueChange={setSex}>
                   <SelectTrigger id="titanic-sex" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -107,11 +142,11 @@ export function TitanicDashboard() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="titanic-age">나이</Label>
-                <Input id="titanic-age" type="number" min={0} max={100} defaultValue={25} />
+                <Input id="titanic-age" type="number" min={0} max={100} step={1} value={age} onChange={(event) => setAge(event.target.value)} />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="titanic-pclass">객실 등급</Label>
-                <Select defaultValue="1">
+                <Select value={myPclass} onValueChange={setMyPclass}>
                   <SelectTrigger id="titanic-pclass" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -122,16 +157,62 @@ export function TitanicDashboard() {
                   </SelectContent>
                 </Select>
               </div>
-              {/* 예측은 백엔드 연동 후 동작. 그 전까지 버튼 비활성 */}
-              <Button disabled>생존 예측하기</Button>
-              <p className="text-center text-xs text-muted-foreground">예측 기능은 백엔드 연동 후 사용할 수 있습니다.</p>
-              <div className="rounded-lg border p-4 text-center">
-                <p className="text-sm text-muted-foreground">예측 결과 예시</p>
-                <p className="mt-1 text-2xl font-bold text-green-600 dark:text-green-500">생존</p>
-              </div>
+              <Button onClick={predict}>생존 예측하기</Button>
+              {predictError && <p role="alert" className="text-center text-sm text-destructive">{predictError}</p>}
+              {prediction && !predictError && (
+                <div className="rounded-lg border p-4 text-center">
+                  <p className="text-sm text-muted-foreground">예측 결과</p>
+                  <p className={prediction.result === "생존" ? "mt-1 text-2xl font-bold text-green-600 dark:text-green-500" : "mt-1 text-2xl font-bold text-destructive"}>
+                    {prediction.result} · {prediction.survival_rate}%
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    비슷한 탑승자 {prediction.similar_count}명 중 {prediction.similar_survived}명 생존
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
+
+        <Card className="shadow-none">
+          <CardHeader>
+            <CardTitle>타이타닉 사주</CardTitle>
+            <CardDescription>만약 {pclass}등석에 탔다면? 성별·나이대가 비슷한 실제 탑승자들의 생존율</CardDescription>
+            <CardAction className="flex items-center gap-2">
+              <Label htmlFor="fortune-pclass">객실 등급</Label>
+              <Select value={pclass} onValueChange={setPclass}>
+                <SelectTrigger id="fortune-pclass">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1등석</SelectItem>
+                  <SelectItem value="2">2등석</SelectItem>
+                  <SelectItem value="3">3등석</SelectItem>
+                </SelectContent>
+              </Select>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            {fortuneError && <p role="alert" className="text-sm text-destructive">{fortuneError}</p>}
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {fortunes.map((fortune) => (
+                <li key={fortune.name} className="rounded-lg border p-4">
+                  <p className="font-medium">{fortune.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {fortune.sex === "male" ? "남" : "여"} · {fortune.age}세
+                  </p>
+                  <p className="mt-2 text-2xl font-bold">{fortune.survival_rate}%</p>
+                  <p className={fortune.result === "생존" ? "font-semibold text-green-600 dark:text-green-500" : "font-semibold text-destructive"}>
+                    {fortune.result}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    비슷한 탑승자 {fortune.similar_count}명 중 {fortune.similar_survived}명 생존
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </CardContent>
     </Card>
   );

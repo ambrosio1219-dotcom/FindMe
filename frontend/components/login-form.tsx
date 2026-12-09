@@ -1,8 +1,10 @@
+"use client";
+
 import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { cn } from "cn";
 
-import { api, type User } from "@/api";
+import { api, type User } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -77,7 +79,7 @@ export function LoginForm({
                   {/* 아직 기능 없음: 비밀번호 찾기 구현 시 연결 */}
                   <a
                     href="#"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                    className="ml-auto inline-block text-sm text-link underline-offset-4 hover:underline"
                   >
                     비밀번호를 잊으셨나요?
                   </a>
@@ -100,7 +102,7 @@ export function LoginForm({
                   Google로 로그인
                 </Button>
                 <FieldDescription className="text-center">
-                  계정이 없으신가요? <a href="#">회원가입</a>
+                  계정이 없으신가요? <a href="#" className="text-link">회원가입</a>
                 </FieldDescription>
               </Field>
             </FieldGroup>
