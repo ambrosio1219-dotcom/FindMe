@@ -218,6 +218,7 @@ Andrej Karpathy가 지적한 LLM 코딩의 흔한 실수를 줄이기 위한 원
 
 - 프론트 타입 검사: `cd frontend && npx tsc --noEmit`
 - 프론트 빌드: `cd frontend && npm run build`
+- 프론트 린트: `cd frontend && npm run lint` (에러 0, 경고 0이어야 통과. 경고도 실패로 처리된다. 설정은 `frontend/eslint.config.mjs`)
 - 백엔드 API: `http://127.0.0.1:8080/docs` 또는 curl. `require_frontend`가 걸린 엔드포인트는 `Origin` 헤더가 필요하다.
   ```bash
   curl -X POST http://127.0.0.1:8080/login \
