@@ -87,11 +87,14 @@ DB는 postgreSQL을 사용할 거야
   - `lib/`: 백엔드 호출 `api.ts`, 여러 화면이 같이 쓰는 상태는 zustand 스토어(`user-store.ts`)
   - 상태가 없는 화면은 서버 컴포넌트로 두고, 훅·브라우저 기능을 쓰는 파일에만 `"use client"`를 붙인다. 스타일은 Tailwind 클래스와 `globals.css` 테마 변수로만 쓴다(별도 CSS 파일·인라인 스타일 없음).
 - `backend/`: FastAPI (`main.py`) → `http://127.0.0.1:8080`
+- `saju/`: 사주 서버 FastAPI (`main.py`) → `http://127.0.0.1:8081`, 배포는 Vercel 별도 프로젝트(Root Directory `saju`) + `saju.paulrs.com`. 현재는 `GET /health`만 있음. Supabase를 직접 호출하지 않는다(Supabase 게이트웨이는 `backend/`뿐).
 - Supabase: 인증(Auth). 데이터 저장(DB)도 Supabase를 쓴다.
 
 ```bash
 # backend (venv 활성화 후)
 cd backend && python -m uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+# saju (venv 활성화 후)
+cd saju && python -m uvicorn main:app --host 127.0.0.1 --port 8081 --reload
 # frontend
 cd frontend && npm run dev
 ```
@@ -111,7 +114,7 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 ### 프론트엔드 (`frontend/`)
 
 - 네트워크 요청은 `frontend/lib/api.ts`의 `api()`로만 보낸다. 다른 파일에서 `fetch`, axios 등을 직접 쓰지 않는다.
-- 요청 대상은 백엔드(`:8080`)뿐이다. `*.supabase.co`를 호출하지 않는다.
+- 요청 대상은 백엔드뿐이다. `api()`는 같은 주소의 `/api/...`로 보내고, `next.config.ts`의 rewrites가 백엔드로 넘긴다. 백엔드 주소는 서버 전용 환경 변수 `BACKEND_URL`(없으면 `http://127.0.0.1:8080`, Vercel에서는 프론트 프로젝트 환경 변수, 빌드 시점에 읽음). `*.supabase.co`를 호출하지 않는다.
 - `@supabase/supabase-js` 등 Supabase 클라이언트 패키지를 설치하거나 import하지 않는다.
 - Supabase URL·키·토큰을 코드, `frontend/.env`, `NEXT_PUBLIC_*` 환경 변수에 두지 않는다. `NEXT_PUBLIC_*` 값은 브라우저에 그대로 노출된다.
 - 토큰을 `localStorage`, `sessionStorage`, 자바스크립트 변수에 저장하지 않는다. 로그인 상태는 백엔드가 설정한 httpOnly 쿠키로만 유지한다.

@@ -8,7 +8,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch(`http://${window.location.hostname}:8080${path}`, {
+  const response = await fetch(`/api${path}`, {
     credentials: "include",
     ...(body && {
       method: "POST",

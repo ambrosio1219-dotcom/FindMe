@@ -13,7 +13,12 @@ from titanic.controller.titanic_controller import router as titanic_router
 load_dotenv(Path(__file__).with_name(".env"))
 
 app = FastAPI()
-FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
+FRONTEND_ORIGINS = [
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "https://find-me-ten-eta.vercel.app",  # Vercel 프론트(find-me)
+    "https://www.paulrs.com",  # 운영 도메인 (paulrs.com은 www로 리다이렉트)
+]
 COOKIE = "naebiseo_access"
 app.add_middleware(
     CORSMiddleware,
