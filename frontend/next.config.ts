@@ -5,6 +5,15 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:8080";
 
 const nextConfig: NextConfig = {
+  // Vercel 기본 주소로 들어오면 운영 도메인(.com)으로 이동
+  redirects: async () => [
+    {
+      source: "/:path*",
+      has: [{ type: "host", value: "find-me-ten-eta.vercel.app" }],
+      destination: "https://www.paulrs.com/:path*",
+      permanent: true,
+    },
+  ],
   rewrites: async () => [
     { source: "/api/:path*", destination: `${backendUrl}/:path*` },
   ],
