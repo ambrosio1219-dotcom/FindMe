@@ -63,6 +63,16 @@ class titanicService():
         print(f"학습 데이터 생존율: {rate}%")  # 터미널에 생존율 출력 (로그)
         return rate
 
+    # [수정 12/10] 메서드 = 대시보드 통계 4칸 만들기 (예전엔 컨트롤러가 직접 만들던 매핑을 서비스로 옮김)
+    # 키는 영어(key)와 숫자(value)만. "학습 데이터" 같은 한글 라벨은 프론트(STAT_LABELS)가 붙인다
+    def get_stats(self, train_data, test_data, survived, rate):
+        return [
+            {"key": "train_count", "value": len(train_data)},  # train.csv 승객 수 → 891
+            {"key": "test_count", "value": len(test_data)},  # test.csv 승객 수 → 418
+            {"key": "train_survived", "value": survived},  # 학습 데이터 생존자 수 → 342
+            {"key": "train_survival_rate", "value": rate},  # 생존율(%) → 38.4
+        ]
+
     # 메서드 = members.csv(사주를 볼 회원 5명)를 읽어서 리스트로 만드는 기능 (extract_train_data와 같은 방식)
     def extract_members(self):
         path = Path(__file__).resolve().parent.parent / "data" / "members.csv"
@@ -101,7 +111,7 @@ class titanicService():
             "sex": member["sex"],
             "age": age,
             "survival_rate": rate,
-            "result": "생존" if rate >= 50 else "사망",
+            "survived": rate >= 50,  # [수정 12/10] 한글 "생존"/"사망" 대신 true/false. 화면 글자는 프론트가 정함
             "similar_count": len(similar),
             "similar_survived": survived,
         }

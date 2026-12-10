@@ -16,15 +16,25 @@ import { Separator } from "@/components/ui/separator";
 const STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
 const CURRENT_STEP = 0;
 // 통계 4칸은 백엔드 GET /titanic(backend/titanic/controller/titanic_controller.py의 get_titanic)에서 받아옴
-type Stat = { label: string; value: number };
+// [수정 12/10] 백엔드 Pydantic 모델(backend/titanic/model/titanic_model.py의 TitanicStat)과 같은 모양
+// 백엔드는 영어 key와 value만 보냄. 한글 라벨·단위는 아래 STAT_LABELS에서 key로 찾아 붙인다
+type StatKey = "train_count" | "test_count" | "train_survived" | "train_survival_rate";
+type Stat = { key: StatKey; value: number };
+const STAT_LABELS: Record<StatKey, { label: string; unit: string }> = {
+  train_count: { label: "학습 데이터", unit: "명" },
+  test_count: { label: "테스트 데이터", unit: "명" },
+  train_survived: { label: "학습 데이터 생존자", unit: "명" },
+  train_survival_rate: { label: "학습 데이터 생존율", unit: "%" },
+};
 // 타이타닉 사주: 백엔드 GET /titanic/fortune?pclass=1~3 이 돌려주는 회원 한 명의 결과
 // 나의 생존 가능성 예측(GET /titanic/predict)도 같은 모양으로 돌려줌
+// [수정 12/10] 백엔드 SurvivalPrediction과 같은 모양. result(한글 "생존"/"사망") → survived(true/false)
 type Fortune = {
   name: string;
-  sex: string;
+  sex: "male" | "female";
   age: number;
   survival_rate: number;
-  result: string;
+  survived: boolean;
   similar_count: number;
   similar_survived: number;
 };
@@ -95,10 +105,14 @@ export function TitanicDashboard() {
 
         {statsError && <p role="alert" className="text-sm text-destructive">{statsError}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {/* [수정 12/10] key로 한글 라벨·단위를 찾아 표시 (예전엔 백엔드가 보낸 한글 label을 그대로 씀) */}
           {stats.map((stat) => (
-            <div key={stat.label} className="rounded-lg border p-4">
-              <p className="text-sm text-muted-foreground">{stat.label}</p>
-              <p className="mt-1 text-2xl font-bold">{stat.value}</p>
+            <div key={stat.key} className="rounded-lg border p-4">
+              <p className="text-sm text-muted-foreground">{STAT_LABELS[stat.key].label}</p>
+              <p className="mt-1 text-2xl font-bold">
+                {stat.value}
+                {STAT_LABELS[stat.key].unit}
+              </p>
             </div>
           ))}
         </div>
@@ -162,8 +176,9 @@ export function TitanicDashboard() {
               {prediction && !predictError && (
                 <div className="rounded-lg border p-4 text-center">
                   <p className="text-sm text-muted-foreground">예측 결과</p>
-                  <p className={prediction.result === "생존" ? "mt-1 text-2xl font-bold text-green-600 dark:text-green-500" : "mt-1 text-2xl font-bold text-destructive"}>
-                    {prediction.result} · {prediction.survival_rate}%
+                  {/* [수정 12/10] survived(true/false)를 화면 글자 "생존"/"사망"으로 바꿔 표시 */}
+                  <p className={prediction.survived ? "mt-1 text-2xl font-bold text-green-600 dark:text-green-500" : "mt-1 text-2xl font-bold text-destructive"}>
+                    {prediction.survived ? "생존" : "사망"} · {prediction.survival_rate}%
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     비슷한 탑승자 {prediction.similar_count}명 중 {prediction.similar_survived}명 생존
@@ -202,8 +217,9 @@ export function TitanicDashboard() {
                     {fortune.sex === "male" ? "남" : "여"} · {fortune.age}세
                   </p>
                   <p className="mt-2 text-2xl font-bold">{fortune.survival_rate}%</p>
-                  <p className={fortune.result === "생존" ? "font-semibold text-green-600 dark:text-green-500" : "font-semibold text-destructive"}>
-                    {fortune.result}
+                  {/* [수정 12/10] survived(true/false)를 화면 글자로 바꿔 표시 */}
+                  <p className={fortune.survived ? "font-semibold text-green-600 dark:text-green-500" : "font-semibold text-destructive"}>
+                    {fortune.survived ? "생존" : "사망"}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     비슷한 탑승자 {fortune.similar_count}명 중 {fortune.similar_survived}명 생존
