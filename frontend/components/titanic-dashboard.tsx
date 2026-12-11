@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Ship } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,12 @@ const STAT_LABELS: Record<StatKey, { label: string; unit: string }> = {
   test_count: { label: "테스트 데이터", unit: "명" },
   train_survived: { label: "학습 데이터 생존자", unit: "명" },
   train_survival_rate: { label: "학습 데이터 생존율", unit: "%" },
+};
+// [추가 12/11] "명단" 버튼이 있는 칸과 그 버튼이 가는 명단 페이지 주소 (생존율 칸은 버튼 없음)
+const STAT_LIST_PAGES: Partial<Record<StatKey, string>> = {
+  train_count: "/titanic/passengers",
+  test_count: "/titanic/test-passengers",
+  train_survived: "/titanic/survivors",
 };
 // 타이타닉 사주: 백엔드 GET /titanic/fortune?pclass=1~3 이 돌려주는 회원 한 명의 결과
 // 나의 생존 가능성 예측(GET /titanic/predict)도 같은 모양으로 돌려줌
@@ -106,15 +113,26 @@ export function TitanicDashboard() {
         {statsError && <p role="alert" className="text-sm text-destructive">{statsError}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {/* [수정 12/10] key로 한글 라벨·단위를 찾아 표시 (예전엔 백엔드가 보낸 한글 label을 그대로 씀) */}
-          {stats.map((stat) => (
-            <div key={stat.key} className="rounded-lg border p-4">
-              <p className="text-sm text-muted-foreground">{STAT_LABELS[stat.key].label}</p>
-              <p className="mt-1 text-2xl font-bold">
-                {stat.value}
-                {STAT_LABELS[stat.key].unit}
-              </p>
-            </div>
-          ))}
+          {stats.map((stat) => {
+            const listPage = STAT_LIST_PAGES[stat.key];
+            return (
+              <div key={stat.key} className="rounded-lg border p-4">
+                <p className="text-sm text-muted-foreground">{STAT_LABELS[stat.key].label}</p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-2xl font-bold">
+                    {stat.value}
+                    {STAT_LABELS[stat.key].unit}
+                  </p>
+                  {/* [수정 12/11] 학습 데이터·테스트 데이터·학습 데이터 생존자 칸에 명단 페이지(STAT_LIST_PAGES)로 가는 버튼 */}
+                  {listPage && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={listPage}>명단</Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

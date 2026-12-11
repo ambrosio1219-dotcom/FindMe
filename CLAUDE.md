@@ -216,6 +216,7 @@ grep -rn "NEXT_PUBLIC_" frontend --include=*.ts --include=*.tsx --include=*.mjs 
 - API 계약 명시: API의 요청 및 응답 구조는 Pydantic 모델과 TypeScript 타입 또는 인터페이스를 통해 명시적으로 정의한다.
 - 한글 사용 범위: 한글은 화면의 레이블, 안내 문구, 사용자 입력값 등 표현 영역에서 사용하며, API 키와 데이터베이스 컬럼명으로 사용하지 않는다.
 - 임의 매핑 금지: 기존 API 필드명을 임의로 변경하거나 중복 필드를 생성하지 않는다. 매핑 구조 변경이 필요한 경우 관련 Service, Pydantic 모델, TypeScript 타입을 일관되게 수정한다.
+- fastapi 에서 변수명은 스네이크바 를 사용해서 한다.
 
 ## 2. 작업 원칙 (카파시 가이드라인)
 

@@ -57,3 +57,22 @@ async def get_titanic_fortune(pclass: int = Query(ge=1, le=3)):
 async def get_titanic_predict(sex: Literal["male", "female"], age: int = Query(ge=0, le=100), pclass: int = Query(ge=1, le=3)):
     # predict_survival은 회원 한 명을 딕셔너리로 받으므로, 입력값을 회원과 같은 모양으로 만들어 넘긴다 (이름은 "나")
     return service.predict_survival(TRAIN_DATA, {"name": "나", "sex": sex, "age": age}, pclass)
+
+@router.get("/titanic")
+def get_titanic() -> dict[str, int | float]:
+    return titanicService().extract_train_data()
+
+@router.get("/titanic/train")  # [수정 12/10] 응답 모양 명시
+async def get_train_passengers():
+    return None
+
+@router.get("/titanic/test")  # [수정 12/10] 응답 모양 명시
+async def get_test_passengers():
+    return None
+
+@router.get("/titanic/survival")  # [수정 12/10] 응답 모양 명시
+async def get_survival_passengers():
+    return None
+
+
+
