@@ -12,8 +12,10 @@ export async function api<T>(path: string, body?: object): Promise<T> {
     credentials: "include",
     ...(body && {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      // [추가 12/14] FormData(파일 업로드)는 브라우저가 Content-Type(경계값 포함)을 직접 붙이므로 그대로 보낸다
+      ...(body instanceof FormData
+        ? { body }
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     }),
   }).catch(() => {
     throw new Error("백엔드에 연결할 수 없습니다.");

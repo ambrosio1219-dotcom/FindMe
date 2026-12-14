@@ -135,6 +135,11 @@ export function TitanicDashboard() {
           })}
         </div>
 
+        {/* [추가 12/14] 피처 엔지니어링 표 페이지(app/titanic/features)로 가는 버튼 */}
+        <Button asChild variant="outline" className="self-start">
+          <Link href="/titanic/features">피처 엔지니어링</Link>
+        </Button>
+
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="shadow-none">
             <CardHeader>

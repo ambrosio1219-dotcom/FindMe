@@ -12,7 +12,7 @@ from fastapi import APIRouter, Query
 # (서버를 backend 폴더에서 실행하기 때문에 titanic부터 적는다)
 from titanic.service.titanic_service import titanicService
 # [수정 12/10] 응답 모양(Pydantic 모델). response_model=... 로 걸면 이 모양과 다른 응답은 FastAPI가 막는다
-from titanic.model.titanic_model import SurvivalPrediction, TitanicStat
+from titanic.model.titanic_model import FeatureDiagnosis, SurvivalPrediction, TitanicStat
 
 # 이 파일 전용 주소록을 하나 만든다. main.py의 app.include_router(...)가 이걸 서버에 등록한다
 router = APIRouter()
@@ -57,6 +57,12 @@ async def get_titanic_fortune(pclass: int = Query(ge=1, le=3)):
 async def get_titanic_predict(sex: Literal["male", "female"], age: int = Query(ge=0, le=100), pclass: int = Query(ge=1, le=3)):
     # predict_survival은 회원 한 명을 딕셔너리로 받으므로, 입력값을 회원과 같은 모양으로 만들어 넘긴다 (이름은 "나")
     return service.predict_survival(TRAIN_DATA, {"name": "나", "sex": sex, "age": age}, pclass)
+
+
+# [추가 12/14] 피처 엔지니어링 표: GET /titanic/features → train.csv 피처 11개의 데이터 타입·측정 척도·결측치·이상치와 처리 방법 후보
+@router.get("/titanic/features", response_model=list[FeatureDiagnosis])
+async def get_titanic_features():
+    return service.diagnose_features(TRAIN_DATA)
 
 @router.get("/titanic")
 def get_titanic() -> dict[str, int | float]:

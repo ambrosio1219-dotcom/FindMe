@@ -4,6 +4,26 @@
 import csv
 # Path = 파일·폴더 경로를 다루는 도구. "/" 기호로 경로를 이어 붙일 수 있다
 from pathlib import Path
+# [추가 12/14] quantiles = 사분위수(Q1·Q2·Q3) 계산 도구 (파이썬 기본 도구, 설치 필요 없음)
+from statistics import quantiles
+
+
+# [추가 12/14] 피처별 측정 척도 (값이 "무엇을 뜻하는지"는 데이터만 보고 알 수 없어서 사람이 정해 둔다)
+#   명목(nominal) = 이름표일 뿐 순서 없음, 서열(ordinal) = 순서만 있음(1등석 > 2등석),
+#   비율(ratio) = 0이 "없음"을 뜻하고 몇 배인지 비교 가능(나이, 운임, 가족 수)
+MEASUREMENT_SCALES = {
+    "PassengerId": "nominal",  # 숫자지만 승객 번호표라서 크기 비교가 의미 없음
+    "Pclass": "ordinal",
+    "Name": "nominal",
+    "Sex": "nominal",
+    "Age": "ratio",
+    "SibSp": "ratio",
+    "Parch": "ratio",
+    "Ticket": "nominal",
+    "Fare": "ratio",
+    "Cabin": "nominal",
+    "Embarked": "nominal",
+}
 
 
 # class = 관련된 데이터와 기능(메서드)을 한 덩어리로 묶는 "설계도"
@@ -115,6 +135,54 @@ class titanicService():
             "similar_count": len(similar),
             "similar_survived": survived,
         }
+
+    # [추가 12/14] 메서드 = 피처 엔지니어링 표: train.csv 피처마다 데이터 타입·측정 척도·결측치·이상치를 진단하고,
+    #          사람이 정해야 할 처리 방법 후보를 붙인다 (정답 열 Survived는 피처가 아니라서 뺀다)
+    def diagnose_features(self, train_data):
+        features = []
+        for column in MEASUREMENT_SCALES:
+            values = [row[column] for row in train_data if row[column].strip()]  # 빈 값을 뺀 값들
+            missing_count = len(train_data) - len(values)
+
+            # 데이터 타입: 모든 값이 정수로 바뀌면 integer, 실수로 바뀌면 decimal, 아니면 text
+            if all(value.lstrip("-").isdigit() for value in values):
+                data_type = "integer"
+            else:
+                try:
+                    numbers = [float(value) for value in values]
+                    data_type = "decimal"
+                except ValueError:
+                    data_type = "text"
+
+            # 이상치(IQR 방식): Q1 - 1.5×IQR 보다 작거나 Q3 + 1.5×IQR 보다 큰 값 (IQR = Q3 - Q1)
+            # 실수 열(Age, Fare)만 계산한다. SibSp·Parch는 0이 대부분인 개수라 Parch는 Q1=Q3=0이 되어
+            # 0이 아닌 값이 전부 이상치로 잡혀서(213건) 의미가 없다
+            outlier_count = None
+            if data_type == "decimal":
+                # method="inclusive" = pandas의 quantile()과 같은 계산 방식
+                q1, _, q3 = quantiles(numbers, n=4, method="inclusive")
+                low, high = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+                outlier_count = len([number for number in numbers if number < low or number > high])
+
+            # 사람이 고를 처리 방법 후보. 첫 번째(keep = 유지)가 기본값. 숫자 열은 중앙값·평균, 문자 열은 최빈값으로 채울 수 있다
+            missing_options = []
+            if missing_count:
+                fill = ["fill_mode"] if data_type == "text" else ["fill_median", "fill_mean"]
+                missing_options = ["keep", *fill, "drop_rows"]
+            outlier_options = ["keep", "clip", "drop_rows"] if outlier_count else []
+
+            features.append({
+                "column": column,
+                "data_type": data_type,
+                "measurement_scale": MEASUREMENT_SCALES[column],
+                "missing_count": missing_count,
+                "missing_rate": round(missing_count / len(train_data) * 100, 2),  # 177 ÷ 891 × 100 → 19.87
+                "outlier_count": outlier_count,
+                "missing_options": missing_options,
+                "outlier_options": outlier_options,
+            })
+        print(f"[피처 진단] 피처 {len(features)}개")  # 로그
+        return features
 
 
 # 이 파일을 직접 실행했을 때만(python titanic_service.py) 아래 코드가 돈다

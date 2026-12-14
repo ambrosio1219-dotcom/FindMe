@@ -26,6 +26,26 @@ class SurvivalPrediction(BaseModel):
     similar_survived: int
 
 
+# [추가 12/14] GET /titanic/features 피처 하나의 진단 결과 (프론트 feature-table.tsx의 TS 타입과 필드명 일치)
+# column = train.csv 원래 열 이름(정답 Survived는 피처가 아니라 빠짐). 한글 이름·한글 라벨은 프론트가 붙인다
+FeatureColumn = Literal["PassengerId", "Pclass", "Name", "Sex", "Age", "SibSp", "Parch", "Ticket", "Fare", "Cabin", "Embarked"]
+# 결측치 처리 방법: 유지 / 중앙값·평균·최빈값으로 채우기 / 빈 값이 있는 행 삭제
+MissingHandling = Literal["keep", "fill_median", "fill_mean", "fill_mode", "drop_rows"]
+# 이상치 처리 방법: 유지 / 경계값으로 바꾸기 / 이상치가 있는 행 삭제
+OutlierHandling = Literal["keep", "clip", "drop_rows"]
+
+
+class FeatureDiagnosis(BaseModel):
+    column: FeatureColumn
+    data_type: Literal["integer", "decimal", "text"]  # 정수 / 실수 / 문자
+    measurement_scale: Literal["nominal", "ordinal", "interval", "ratio"]  # 측정 척도: 명목 / 서열 / 등간 / 비율
+    missing_count: int
+    missing_rate: float  # 결측 비율(%)
+    outlier_count: int | None  # IQR 이상치 수. 실수 열(Age, Fare)만 계산하고 나머지는 None
+    missing_options: list[MissingHandling]  # 사람이 고를 결측치 처리 방법. 결측이 없으면 빈 리스트
+    outlier_options: list[OutlierHandling]  # 사람이 고를 이상치 처리 방법. 이상치가 없으면 빈 리스트
+
+
 # class = 데이터와 기능을 한 덩어리로 묶는 "설계도". titanicModel() 로 부르면 실제 객체가 만들어진다
 class titanicModel():
 

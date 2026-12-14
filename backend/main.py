@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from titanic.controller.titanic_controller import router as titanic_router
+from launcher.feature.controller.feature_controller import router as feature_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -95,6 +96,11 @@ class Question(BaseModel):
 def require_frontend(request: Request):
     if request.headers.get("origin") not in FRONTEND_ORIGINS:
         raise HTTPException(403, "허용되지 않은 요청입니다.")
+
+
+# [추가 12/14] 피처 작업 파일 업로드 /feature/... (launcher/feature/controller/feature_controller.py)
+# 파일을 저장하는 POST가 있어서 require_frontend를 건다 (위에서 정의한 뒤에 걸어야 해서 여기서 연결)
+app.include_router(feature_router, dependencies=[Depends(require_frontend)])
 
 
 def is_admin(email: str) -> bool:

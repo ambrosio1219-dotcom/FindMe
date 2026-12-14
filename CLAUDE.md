@@ -186,6 +186,9 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 | `GET /titanic` | 타이타닉 대시보드 통계 4칸 `{key, value}` (한글 라벨은 프론트가 key로 붙임) (학습·테스트 데이터 수, 학습 데이터 생존자 수·생존율을 `train.csv`·`test.csv`에서 계산, 로그인 불필요) | 없음 |
 | `GET /titanic/fortune?pclass=1~3` | 타이타닉 사주: `members.csv` 회원 5명이 그 등급에 탔다면의 생존 확률 `survived`(true/false) 포함 (성별·등급·나이대가 비슷한 `train.csv` 탑승자의 생존율, 로그인 불필요) | 없음 |
 | `GET /titanic/predict?sex=male&age=24&pclass=1` | 나의 생존 가능성 예측: 입력한 성별(male·female)·나이(0~100)·등급(1~3)의 생존 확률 (사주와 같은 계산, 로그인 불필요) | 없음 |
+| `GET /titanic/features` | 피처 엔지니어링 표: `train.csv` 피처 11개(Survived 제외)의 `data_type`·`measurement_scale`·결측(`missing_count`·`missing_rate`)·IQR 이상치(`outlier_count`, 실수 열만)와 처리 방법 후보 `missing_options`·`outlier_options` (로그인 불필요) | 없음 |
+| `GET /feature` | 피처 작업 모듈 자리 표시 응답 `{message}` (`launcher/feature`, 라우터 전체에 `require_frontend`가 걸려 `Origin` 필요) | 없음 |
+| `POST /feature/upload` | 피처 작업 파일 업로드: 폼 필드 `file`의 CSV·XLS 하나를 `backend/launcher/feature/data`에 같은 이름으로 저장(있으면 덮어씀), 본문은 `{filename, size}` (CSV·XLS가 아니면 400, `require_frontend`, 로그인 불필요) | 없음 |
 
 엔드포인트를 추가하거나 바꾸면 이 표도 고친다.
 
