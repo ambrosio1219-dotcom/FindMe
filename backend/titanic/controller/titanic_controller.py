@@ -7,18 +7,19 @@ from typing import Literal
 # Query = 주소 뒤 ?이름=값 으로 들어오는 입력을 받고 검사하는 도구 (예: /titanic/fortune?pclass=3)
 from fastapi import APIRouter, Query
 
-# titanic_service.py 파일에서 titanicService 클래스를 가져온다
-# 점(.)은 폴더 구분: titanic 폴더 → service 폴더 → titanic_service.py 파일
-# (서버를 backend 폴더에서 실행하기 때문에 titanic부터 적는다)
-from titanic.service.titanic_service import titanicService
+# [수정 12/16] dashboard_service.py 파일에서 DashboardService 클래스(통계·사주·예측·피처 진단)를 가져온다
+# (학습용 TitanicService는 titanic_service.py에 따로 있다)
+# 상대경로: 점 1개(.) = 이 파일이 있는 폴더(controller), 점 2개(..) = 한 칸 위 폴더(titanic)
+# ..service.dashboard_service = titanic 폴더 → service 폴더 → dashboard_service.py 파일
+from ..service.dashboard_service import DashboardService
 # [수정 12/10] 응답 모양(Pydantic 모델). response_model=... 로 걸면 이 모양과 다른 응답은 FastAPI가 막는다
-from titanic.model.titanic_model import FeatureDiagnosis, SurvivalPrediction, TitanicStat
+from ..model.processing_model import FeatureDiagnosis, SurvivalPrediction, TitanicStat
 
 # 이 파일 전용 주소록을 하나 만든다. main.py의 app.include_router(...)가 이걸 서버에 등록한다
 router = APIRouter()
 
-# titanicService() 로 서비스 객체를 하나 만들어(괄호 필수) service에 담고, 아래에서 계속 같이 쓴다
-service = titanicService()
+# DashboardService() 로 서비스 객체를 하나 만들어(괄호 필수) service에 담고, 아래에서 계속 같이 쓴다
+service = DashboardService()
 
 # 아래 대문자 이름들은 상수: train.csv, test.csv는 바뀌지 않으므로 요청마다 계산하지 않고
 # 서버가 켜질 때(이 파일을 불러올 때) 한 번만 계산해 둔다. 이때 각 값이 터미널에 로그로 한 번씩 출력된다
@@ -66,7 +67,7 @@ async def get_titanic_features():
 
 @router.get("/titanic")
 def get_titanic() -> dict[str, int | float]:
-    return titanicService().extract_train_data()
+    return DashboardService().extract_train_data()
 
 @router.get("/titanic/train")  # [수정 12/10] 응답 모양 명시
 async def get_train_passengers():
