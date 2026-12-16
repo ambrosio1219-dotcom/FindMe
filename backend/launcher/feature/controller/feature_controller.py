@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, UploadFile
 
-from ..model.feature_model import UploadResult
-from ..service.feature_service import FeatureService
+from launcher.feature.model.feature_model import UploadResult
+from launcher.feature.service.feature_service import FeatureService
 
 router = APIRouter(prefix="/feature")
 service = FeatureService()

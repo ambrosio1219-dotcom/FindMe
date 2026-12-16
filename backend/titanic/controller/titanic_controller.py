@@ -8,11 +8,11 @@ from typing import Literal
 from fastapi import APIRouter, Query
 
 # titanic_service.py 파일에서 titanicService 클래스를 가져온다
-# 상대경로: 점 1개(.) = 이 파일이 있는 폴더(controller), 점 2개(..) = 한 칸 위 폴더(titanic)
-# ..service.titanic_service = titanic 폴더 → service 폴더 → titanic_service.py 파일
-from ..service.titanic_service import titanicService
+# 점(.)은 폴더 구분: titanic 폴더 → service 폴더 → titanic_service.py 파일
+# (서버를 backend 폴더에서 실행하기 때문에 titanic부터 적는다)
+from titanic.service.titanic_service import titanicService
 # [수정 12/10] 응답 모양(Pydantic 모델). response_model=... 로 걸면 이 모양과 다른 응답은 FastAPI가 막는다
-from ..model.processing_model import FeatureDiagnosis, SurvivalPrediction, TitanicStat
+from titanic.model.titanic_model import FeatureDiagnosis, SurvivalPrediction, TitanicStat
 
 # 이 파일 전용 주소록을 하나 만든다. main.py의 app.include_router(...)가 이걸 서버에 등록한다
 router = APIRouter()
