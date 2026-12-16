@@ -209,6 +209,7 @@
 | 전략 | `strategy/learning_strategy.py`(추상)와 `strategy/*_strategy.py`(구현, `create_model()`만) |
 | Context | `service/titanic_service.py`: `preprocess → modeling → learning → postprocessing → submit` |
 | API용 서비스 | `service/dashboard_service.py`: `/titanic` 엔드포인트. 학습 서비스와 분리돼 있다 |
+| 05 생존 예측 | `train_predict_model.py`(오프라인 학습·저장)와 `service/predict_service.py`(저장된 모델로 추론만). 아래 "05 생존 예측 모델" |
 
 **전처리 결정**
 - 피처는 6개다: `Pclass, Gender, Title, AgeGroup, FareBand, Embarked` (`TitanicService.FEATURE_COLUMNS`).
@@ -247,14 +248,65 @@
 - `XgboostStrategy`: 빈 자리여서 등록하지 않았다. xgboost도 설치돼 있지 않다.
   - 2026-12-16에 이 빈 전략을 등록한 커밋 때문에 백엔드 import가 실패했고, 운영 API가 500을 냈다.
 
+**05 생존 예측 모델 (`POST /predict`, 2026-12-16)**
+- 문제: 화면에서 입력한 객실 등급·성별·나이만으로 생존(1)·사망(0)과 생존 확률을 낸다. 위의 6개 피처 모델과 별개다.
+- 흐름: `train_predict_model.py`(오프라인 학습) → `data/predict_model.joblib`(전처리+모델 파이프라인 통째)·`data/predict_model.json`(학습 기록) → `PredictService`(추론만) → `POST /predict`
+  - 다시 만들기: `backend`에서 `python -m titanic.train_predict_model`. 바뀐 두 파일을 같이 커밋한다.
+  - 실행 중인 서버는 모델을 처음 한 번만 불러온다. 다시 학습하면 서버를 재시작한다.
+- 피처와 전처리 (파이프라인 안에서 해서, 교차검증 때는 접기마다 학습 부분에서만 통계값을 배운다):
+
+  | 피처 | 척도 | 처리 | 이유 |
+  |---|---|---|---|
+  | Sex | 명목 | `OneHotEncoder(handle_unknown="ignore")` | 순서 없는 두 값 |
+  | Pclass | 서열 | `StandardScaler()` | 6개 피처 모델과 같은 판단(등급 순서 반영) |
+  | Age | 비율 | `SimpleImputer(strategy="median", add_indicator=True)` → `StandardScaler()` | 결측 177명을 중앙값(28세)으로 채우되, "나이 모름" 표시 열을 더해 실제 28세 승객과 섞이지 않게 한다. 화면 입력은 나이가 늘 있어서 추론 때 이 열은 0이다 |
+
+  - AgeGroup 구간 대신 실제 나이를 쓴다. 화면에서 정확한 나이를 받기 때문이다.
+  - 학습 데이터 검증: 성별은 male·female, 등급은 1~3, 나이는 0~100, 정답은 0·1만 있어야 한다(`load_training_data`). API 입력은 `PredictRequest`가 같은 범위로 검사한다(422).
+- 고르는 규칙 (`MAX_OVERFIT_GAP = 0.02`):
+  1. 등록된 전략을 위와 같은 5겹 교차검증으로 비교한다.
+  2. `predict_proba`가 있는 전략만 남긴다. 화면에 생존 확률을 보여 줘야 하기 때문이다.
+  3. 과적합(학습 정확도 − 검증 평균)이 2%p 이하인 전략만 남긴다.
+  4. 남은 전략 중 검증 평균 1등을 고른다.
+  5. 기준선(`DummyClassifier(strategy="most_frequent")`, 스크립트의 `BaselineStrategy`)보다 낫지 않으면 저장하지 않는다.
+- 2026-12-16 결과 (5겹, %):
+
+  | 전략 | 검증 평균 (표준편차) | 학습 정확도 | 차이 | 판정 |
+  |---|---|---|---|---|
+  | RandomForest | 80.24 (3.87) | 87.99 | 7.75%p | 제외: 과적합 |
+  | SVM | 80.13 (1.50) | 81.03 | 0.90%p | 제외: 확률 없음(`SVC(probability=False)`) |
+  | DecisionTree | 79.57 (2.60) | 87.99 | 8.42%p | 제외: 과적합 |
+  | **LogisticRegression** | **79.01 (1.18)** | 80.02 | 1.01%p | **선택** |
+  | NaiveBayes | 78.68 (1.88) | 78.68 | 0.00%p | 후보 |
+  | 기준선 | 61.62 (0.23) | | | |
+
+- 해석:
+  - 처음에는 검증 평균 1등(RandomForest)을 저장했다. 그런데 나이가 1세만 달라도 확률이 수십 %씩 출렁였다.
+    - 3등석 여자아이: 4세 96% → 6세 34% → 8세 1%. 8세는 학습 데이터에 1명뿐이다.
+    - 이 문제로 사용자와 정해 과적합 기준을 넣었다.
+  - 상위 모델들의 평균 차이는 표준편차보다 작아서 우열을 단정할 수 없다.
+  - 로지스틱 회귀는 나이에 따라 확률이 매끄럽게 변한다. 모델 파일도 2.4MB에서 4.3KB로 작다.
+- 운영:
+  - `import main`은 sklearn·pandas·joblib을 불러오지 않는다. `PredictService`가 첫 예측 요청 때 불러오므로, 실패해도 `/predict`만 실패한다(모델 파일이 없으면 503).
+  - 모델은 sklearn 1.10.0으로 저장했다. 버전이 다르면 못 불러올 수 있어서 `requirements.txt`에 `scikit-learn==1.10.0`으로 고정했다. 버전을 바꾸면 모델을 다시 만든다.
+  - 운영(Vercel)에서의 동작은 아직 확인하지 않았다.
+
 **테스트**
-- 파일은 `titanic/test_titanic.py`이고 테스트는 5개다.
-- 범위는 전처리부터 후처리까지다. 사용자 요청에 따라 제출 단계는 뺐다.
-- 일부러 구현을 망가뜨린 경우 5가지(점수 범위 초과, 학습 실패 점수, 선택 전략 무시, 예측 개수 부족, 빈 전략 등록)를 모두 잡아내는 것을 확인했다.
+- `titanic/test_titanic.py` 7개: 학습 서비스, 그리고 성능 비교 결과 파일(`model_scores.json`)이 등록된 전략과 맞는지.
+  - 범위는 전처리부터 후처리까지다. 사용자 요청에 따라 제출 단계는 뺐다.
+  - 일부러 구현을 망가뜨린 경우 5가지(점수 범위 초과, 학습 실패 점수, 선택 전략 무시, 예측 개수 부족, 빈 전략 등록)를 모두 잡아내는 것을 확인했다.
+- `titanic/test_preprocess.py` 5개: `POST /titanic/preprocess` 전처리 적용.
+- `titanic/test_predict.py` 13개: 05 생존 예측.
+  - 저장된 모델이 다시 학습한 결과와 같은지, 기준선보다 높은지, 과적합 기준을 지키는지 본다.
+  - 예측의 방향(1등석 여성 > 3등석 남성)과 범위, 나이에 따른 매끄러움(이웃한 나이끼리 10%p 이내)을 본다.
+  - 모델이 없을 때의 예외, API의 422·503을 본다.
+  - 일부러 구현을 망가뜨린 경우 4가지(확률 열 반대로 읽기, 피처 자리 어긋남, 과적합 모델 저장, 503 처리 누락)를 모두 잡아내는 것을 확인했다.
 
 **1부 기준으로 아직 없는 것**
 아래 항목은 사용자와 정한 뒤 추가하고, 임의로 만들지 않는다.
-- **데이터 검증 단계**: 따로 없다. 알 수 없는 성별이나 탑승항이 들어오면 `KeyError`로 멈춘다.
-- **기준선 코드**: 기준선은 계산으로만 확인했고, 코드와 테스트에는 `DummyClassifier`가 없다.
-- **모델 저장과 학습된 모델 추론**: 없다. `/titanic/predict`는 학습된 모델이 아니라 성별, 등급, 나이대가 비슷한 승객의 생존율을 계산한다.
-- **운영에서의 학습 코드**: 운영 백엔드는 학습 코드를 불러오지 않는다. scikit-learn은 `backend/requirements.txt`에 있지만, `import main`을 해도 sklearn은 불려오지 않는다.
+- **데이터 검증 단계**: 6개 피처 학습에는 따로 없다. 알 수 없는 성별이나 탑승항이 들어오면 `KeyError`로 멈춘다. (05 생존 예측 모델에는 있다.)
+- **기준선 코드**: 6개 피처 비교에서는 기준선을 계산으로만 확인했고, 코드와 테스트에는 `DummyClassifier`가 없다. (05 생존 예측 모델은 `BaselineStrategy`로 같은 조건에서 비교한다.)
+- **모델 저장과 학습된 모델 추론**: 6개 피처 모델은 저장하지 않는다. 학습된 모델로 추론하는 것은 05 생존 예측 모델(`POST /predict`)뿐이다.
+  - `GET /titanic/predict`는 학습된 모델이 아니라 성별, 등급, 나이대가 비슷한 승객의 생존율을 계산한다. 화면은 이제 `POST /predict`를 쓴다.
+- **운영에서의 학습 코드**: 운영 백엔드는 학습 코드를 불러오지 않는다. `import main`을 해도 sklearn은 불려오지 않는다.
+  - 예외: `POST /predict` 첫 요청 때 저장된 모델을 풀면서 sklearn을 불러온다. 학습은 하지 않는다.

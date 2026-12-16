@@ -4,10 +4,15 @@
 
 # csv = 파이썬에 기본으로 들어 있는 CSV(쉼표로 칸을 나눈 표) 파일 읽기 도구. 따로 설치할 필요 없음
 import csv
+# [추가 12/16] json = 파이썬 기본 JSON 읽기 도구 (성능 비교 결과 파일 model_scores.json)
+import json
+# [추가 12/16] Counter = 값마다 몇 번 나왔는지 세는 도구 (전처리의 최빈값 채우기)
+from collections import Counter
 # Path = 파일·폴더 경로를 다루는 도구. "/" 기호로 경로를 이어 붙일 수 있다
 from pathlib import Path
 # [추가 12/14] quantiles = 사분위수(Q1·Q2·Q3) 계산 도구 (파이썬 기본 도구, 설치 필요 없음)
-from statistics import quantiles
+# [추가 12/16] fmean = 평균, pstdev = 모집단 표준편차 (성능 비교), median = 중앙값 (전처리)
+from statistics import fmean, median, pstdev, quantiles
 
 
 # [추가 12/14] 피처별 측정 척도 (값이 "무엇을 뜻하는지"는 데이터만 보고 알 수 없어서 사람이 정해 둔다)
@@ -26,6 +31,21 @@ MEASUREMENT_SCALES = {
     "Cabin": "nominal",
     "Embarked": "nominal",
 }
+
+# [추가 12/16] "추천 선택"에서 빼는 피처: 값 그대로는 학습에 쓰기 어려운 열
+#   승객 번호 = 식별자, 이름·승차권 번호 = 거의 사람마다 다른 문자열(호칭 Title은 학습 서비스가 이름에서 따로 뽑음), 객실 번호 = 77% 결측
+NOT_RECOMMENDED = {"PassengerId", "Name", "Ticket", "Cabin"}
+
+
+# [추가 12/16] IQR 이상치 경계 (진단 표와 전처리가 같이 씀). method="inclusive" = pandas의 quantile()과 같은 계산 방식
+def outlier_bounds(numbers):
+    q1, _, q3 = quantiles(numbers, n=4, method="inclusive")
+    return q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+
+
+# [추가 12/16] 채운 값·경계값을 CSV 값처럼 글자로: 소수 넷째 자리까지, 끝의 0은 뺌 (28.0 → "28", 64.8125 → "64.8125")
+def format_number(number):
+    return f"{number:.4f}".rstrip("0").rstrip(".")
 
 
 # class = 관련된 데이터와 기능(메서드)을 한 덩어리로 묶는 "설계도"
@@ -159,11 +179,9 @@ class DashboardService():
             # 이상치(IQR 방식): Q1 - 1.5×IQR 보다 작거나 Q3 + 1.5×IQR 보다 큰 값 (IQR = Q3 - Q1)
             # 실수 열(Age, Fare)만 계산한다. SibSp·Parch는 0이 대부분인 개수라 Parch는 Q1=Q3=0이 되어
             # 0이 아닌 값이 전부 이상치로 잡혀서(213건) 의미가 없다
-            outlier_count = None
+            outlier_count = low = high = None
             if data_type == "decimal":
-                # method="inclusive" = pandas의 quantile()과 같은 계산 방식
-                q1, _, q3 = quantiles(numbers, n=4, method="inclusive")
-                low, high = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+                low, high = outlier_bounds(numbers)
                 outlier_count = len([number for number in numbers if number < low or number > high])
 
             # 사람이 고를 처리 방법 후보. 첫 번째(keep = 유지)가 기본값. 숫자 열은 중앙값·평균, 문자 열은 최빈값으로 채울 수 있다
@@ -180,11 +198,118 @@ class DashboardService():
                 "missing_count": missing_count,
                 "missing_rate": round(missing_count / len(train_data) * 100, 2),  # 177 ÷ 891 × 100 → 19.87
                 "outlier_count": outlier_count,
+                "outlier_low": low,
+                "outlier_high": high,
                 "missing_options": missing_options,
                 "outlier_options": outlier_options,
+                "recommended": column not in NOT_RECOMMENDED,
             })
         print(f"[피처 진단] 피처 {len(features)}개")  # 로그
         return features
+
+    # [추가 12/16] 메서드 = 전처리 적용: 02 섹션에서 고른 규칙(제외할 피처, 결측치·이상치 처리, 객실 등급 척도)을
+    #          train.csv 전체에 적용한 결과 표와 요약을 만든다. 원본(train_data)은 바꾸지 않고 복사본에 적용한다
+    #   순서: ① 결측치 채우기·행 삭제 → ② 이상치 경계값으로 바꾸기·행 삭제 (경계는 진단 표와 같은 원본 값 기준)
+    #   제외한 피처에 고른 처리 방법은 쓰지 않는다. 결과는 화면 확인용이고 모델 학습(TitanicService)에는 쓰지 않는다
+    #   (전체 데이터로 계산한 중앙값 등을 교차검증에 쓰면 데이터 누수가 된다)
+    #   rules = PreprocessRequest를 딕셔너리로 바꾼 것: {"excluded_columns": [...], "pclass_scale": "ordinal",
+    #           "missing_choices": [{"column": "Age", "method": "fill_median"}], "outlier_choices": [...]}
+    def preprocess(self, train_data, rules):
+        excluded_columns = rules["excluded_columns"]
+        pclass_scale = rules["pclass_scale"]
+        missing_choices = [(choice["column"], choice["method"]) for choice in rules["missing_choices"]]
+        outlier_choices = [(choice["column"], choice["method"]) for choice in rules["outlier_choices"]]
+        diagnosis = {feature["column"]: feature for feature in self.diagnose_features(train_data)}
+        rows = [dict(row) for row in train_data]  # 원본을 건드리지 않게 한 줄씩 복사
+        changed = [set() for _ in rows]  # 행마다 값을 바꾼 열
+        dropped = set()  # 삭제할 행 번호
+        filled_values = []
+        filled_count = clipped_count = 0
+
+        for column, method in missing_choices:
+            if column in excluded_columns or method == "keep":
+                continue
+            if method not in diagnosis[column]["missing_options"]:
+                raise ValueError(f"{column} 열에는 결측치 처리 방법 {method}을(를) 쓸 수 없습니다.")
+            missing = [index for index, row in enumerate(rows) if not row[column].strip()]
+            if method == "drop_rows":
+                dropped.update(missing)
+                continue
+            present = [row[column] for row in rows if row[column].strip()]
+            if method == "fill_mode":
+                value = Counter(present).most_common(1)[0][0]  # 가장 많이 나온 값 (승선 항구는 S)
+            else:
+                numbers = [float(text) for text in present]
+                value = format_number(median(numbers) if method == "fill_median" else fmean(numbers))
+            for index in missing:
+                rows[index][column] = value
+                changed[index].add(column)
+            filled_values.append({"column": column, "method": method, "value": value})
+            filled_count += len(missing)
+
+        for column, method in outlier_choices:
+            if column in excluded_columns or method == "keep":
+                continue
+            if method not in diagnosis[column]["outlier_options"]:
+                raise ValueError(f"{column} 열에는 이상치 처리 방법 {method}을(를) 쓸 수 없습니다.")
+            low, high = diagnosis[column]["outlier_low"], diagnosis[column]["outlier_high"]
+            for index, row in enumerate(rows):
+                if not row[column].strip():
+                    continue
+                number = float(row[column])
+                if low <= number <= high:
+                    continue
+                if method == "drop_rows":
+                    dropped.add(index)
+                else:  # clip: 경계 밖 값을 가장 가까운 경계값으로
+                    row[column] = format_number(min(max(number, low), high))
+                    changed[index].add(column)
+                    clipped_count += 1
+
+        # 결과 열 = train.csv 열 순서에서 제외한 피처만 뺀 것 (정답 Survived는 항상 남음)
+        columns = [column for column in train_data[0] if column not in excluded_columns]
+        result_rows = [
+            {
+                "passenger_id": int(row["PassengerId"]),
+                "values": [row[column] or None for column in columns],  # 빈 칸은 None(결측)
+                "changed_columns": sorted(changed[index]),
+            }
+            for index, row in enumerate(rows)
+            if index not in dropped
+        ]
+        print(f"[전처리] {len(rows)}명 → {len(result_rows)}명, 채운 결측값 {filled_count}건, 경계값으로 바꾼 이상치 {clipped_count}건")  # 로그
+        return {
+            "before_count": len(rows),
+            "after_count": len(result_rows),
+            "columns": columns,
+            "excluded_columns": [column for column in MEASUREMENT_SCALES if column in excluded_columns],
+            "feature_scales": [
+                {"column": column, "measurement_scale": pclass_scale if column == "Pclass" else scale}
+                for column, scale in MEASUREMENT_SCALES.items()
+                if column not in excluded_columns
+            ],
+            "filled_values": filled_values,
+            "filled_count": filled_count,
+            "clipped_count": clipped_count,
+            "rows": result_rows,
+        }
+
+    # [추가 12/16] 메서드 = 알고리즘 성능 비교: evaluate_titanic.py가 미리 저장한 접기별 정확도(model_scores.json)를 읽어
+    #          모델마다 평균 정확도(%)와 표준편차(%p)를 내고, 평균이 높은 순으로 돌려준다 (요청마다 학습하지 않는다)
+    def get_model_scores(self):
+        path = Path(__file__).resolve().parent.parent / "data" / "model_scores.json"
+        result = json.loads(path.read_text(encoding="utf-8"))
+        scores = [
+            {
+                "name": score["name"],
+                "accuracy": round(fmean(score["fold_scores"]) * 100, 2),  # 0.8260 → 82.6
+                # pstdev = 모집단 표준편차(numpy 기본값과 같은 방식). 평균 차이가 이 값보다 작으면 우열을 단정하지 않는다
+                "accuracy_std": round(pstdev(score["fold_scores"]) * 100, 2),
+            }
+            for score in result["scores"]
+        ]
+        print(f"[성능 비교] 모델 {len(scores)}개 ({result['generated_at']} 결과)")  # 로그
+        return sorted(scores, key=lambda score: score["accuracy"], reverse=True)
 
 
 # 이 파일을 직접 실행했을 때만(python dashboard_service.py) 아래 코드가 돈다

@@ -10,12 +10,13 @@ service = FeatureService()
 def feature():
     return {"message": "Feature endpoint"}
 
-# [추가 12/14] 피처 작업 파일 업로드: POST /feature/upload 에 CSV·XLS 파일 하나(폼 필드 이름 file)를 보내면
+# [추가 12/14] 피처 작업 파일 업로드: POST /feature/upload 에 CSV·XLS·XLSX 파일 하나(폼 필드 이름 file)를 보내면
 # backend/launcher/feature/data 에 저장한다. 저장은 서비스가 하고, 여기서는 받기·검사·서비스 호출만
 # UploadFile = 브라우저가 multipart/form-data로 보낸 파일을 받는 FastAPI 타입 (python-multipart 패키지가 필요)
 @router.post("/upload", response_model=UploadResult)
 async def upload_feature_file(file: UploadFile):
     # [수정 12/14] .xls(엑셀 97-2003)도 허용. endswith에 튜플을 주면 그중 하나로 끝나는지 검사한다
-    if not (file.filename or "").lower().endswith((".csv", ".xls")):
-        raise HTTPException(400, "CSV·XLS 파일만 올릴 수 있어요.")
+    # [수정 12/16] .xlsx(엑셀 2007 이후)도 허용. 저장만 하므로 엑셀을 읽는 패키지는 필요 없다
+    if not (file.filename or "").lower().endswith((".csv", ".xls", ".xlsx")):
+        raise HTTPException(400, "CSV·XLS·XLSX 파일만 올릴 수 있어요.")
     return await service.save_upload(file)

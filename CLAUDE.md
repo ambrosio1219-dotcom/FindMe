@@ -185,10 +185,13 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 | `POST /chat` | 규칙 기반 답변 (로그인 필요) | 인증 확인만 |
 | `GET /titanic` | 타이타닉 대시보드 통계 4칸 `{key, value}` (한글 라벨은 프론트가 key로 붙임) (학습·테스트 데이터 수, 학습 데이터 생존자 수·생존율을 `train.csv`·`test.csv`에서 계산, 로그인 불필요) | 없음 |
 | `GET /titanic/fortune?pclass=1~3` | 타이타닉 사주: `members.csv` 회원 5명이 그 등급에 탔다면의 생존 확률 `survived`(true/false) 포함 (성별·등급·나이대가 비슷한 `train.csv` 탑승자의 생존율, 로그인 불필요) | 없음 |
-| `GET /titanic/predict?sex=male&age=24&pclass=1` | 나의 생존 가능성 예측: 입력한 성별(male·female)·나이(0~100)·등급(1~3)의 생존 확률 (사주와 같은 계산, 로그인 불필요) | 없음 |
-| `GET /titanic/features` | 피처 엔지니어링 표: `train.csv` 피처 11개(Survived 제외)의 `data_type`·`measurement_scale`·결측(`missing_count`·`missing_rate`)·IQR 이상치(`outlier_count`, 실수 열만)와 처리 방법 후보 `missing_options`·`outlier_options` (로그인 불필요) | 없음 |
+| `GET /titanic/predict?sex=male&age=24&pclass=1` | 나의 생존 가능성 예측: 입력한 성별(male·female)·나이(0~100)·등급(1~3)의 생존 확률 (사주와 같은 계산, 로그인 불필요). 화면의 생존 예측은 `POST /predict`(학습된 모델)를 씀 | 없음 |
+| `GET /titanic/features` | 피처 엔지니어링 표: `train.csv` 피처 11개(Survived 제외)의 `data_type`·`measurement_scale`·결측(`missing_count`·`missing_rate`)·IQR 이상치(`outlier_count`와 경계 `outlier_low`·`outlier_high`, 실수 열만)와 처리 방법 후보 `missing_options`·`outlier_options`, 추천 선택 포함 여부 `recommended` (로그인 불필요) | 없음 |
+| `POST /titanic/preprocess` | 전처리 적용: 본문 `{excluded_columns, pclass_scale(ordinal·nominal), missing_choices[{column, method}], outlier_choices[{column, method}]}`을 `train.csv` 전체에 적용한 결과 표(`columns`, `rows[{passenger_id, values, changed_columns}]`)와 요약(`before_count`·`after_count`·`feature_scales`·`filled_values`·`filled_count`·`clipped_count`). 그 피처에 없는 처리 방법이면 400. 서버에 저장하지 않고 학습에도 쓰지 않음(확인용), 상태를 바꾸지 않아 `require_frontend` 없음, 로그인 불필요 | 없음 |
+| `GET /titanic/scores` | 알고리즘 성능 비교: 등록된 학습 전략별 5겹 교차검증 평균 정확도 `accuracy`(%)·표준편차 `accuracy_std`(%p), 평균 높은 순. 미리 저장한 `titanic/data/model_scores.json`만 읽고 요청 중에 학습하지 않음(다시 만들기: `backend`에서 `python -m titanic.evaluate_titanic`, 로그인 불필요) | 없음 |
+| `POST /predict` | 05 생존 예측(화면 "생존 예측하기"): 본문 `{sex(male·female), age(0~100 정수), pclass(1~3)}`을 미리 학습해 저장한 모델(`titanic/data/predict_model.joblib`, 등급·성별·나이 3개 피처)로 예측해 `{survived, survival_rate(%), model_name}` 반환. 잘못된 입력은 422, 모델 파일이 없으면 503. 요청 중에 학습하지 않고 모델은 첫 요청 때 한 번 불러옴(다시 만들기: `backend`에서 `python -m titanic.train_predict_model` 후 서버 재시작). 상태를 바꾸지 않아 `require_frontend` 없음, 로그인 불필요 | 없음 |
 | `GET /feature` | 피처 작업 모듈 자리 표시 응답 `{message}` (`launcher/feature`, 라우터 전체에 `require_frontend`가 걸려 `Origin` 필요) | 없음 |
-| `POST /feature/upload` | 피처 작업 파일 업로드: 폼 필드 `file`의 CSV·XLS 하나를 `backend/launcher/feature/data`에 같은 이름으로 저장(있으면 덮어씀), 본문은 `{filename, size}` (CSV·XLS가 아니면 400, `require_frontend`, 로그인 불필요) | 없음 |
+| `POST /feature/upload` | 피처 작업 파일 업로드: 폼 필드 `file`의 CSV·XLS·XLSX 하나를 `backend/launcher/feature/data`에 같은 이름으로 저장(있으면 덮어씀), 본문은 `{filename, size, preview, preview_error}`. `preview`는 저장한 파일을 머리글 짐작 없이 그대로 읽은 미리보기 `{sheet_name, sheet_count, row_count, column_count, columns(A·B·C…), rows(앞 100행, 빈 칸 null)}`(엑셀은 첫 번째 시트, `python-calamine`). 읽지 못하면 저장은 성공(200)으로 두고 `preview`는 null, `preview_error`에 안내 문구 (CSV·XLS·XLSX가 아니면 400, `require_frontend`, 로그인 불필요) | 없음 |
 
 엔드포인트를 추가하거나 바꾸면 이 표도 고친다.
 

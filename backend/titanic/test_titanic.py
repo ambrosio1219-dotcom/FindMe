@@ -3,6 +3,7 @@
 # 실행: backend 폴더에서 python -m pytest titanic/test_titanic.py -v
 import pytest
 
+from titanic.service.dashboard_service import DashboardService
 from titanic.service.titanic_service import TitanicService
 from titanic.strategy.random_forest_strategy import RandomForestStrategy
 
@@ -53,6 +54,25 @@ class TestTitanic:
             assert set(predictions) <= {0, 1}, strategy.name
             assert service.strategy is strategy
             assert service.predictions == predictions
+
+    # [추가 12/16] 접기별 점수: 5겹이라 점수 5개가 나오고, 그 평균이 learning() 점수와 같아야 한다
+    def test_cross_validate_fold_scores(self, service):
+        strategy = RandomForestStrategy()
+        fold_scores = strategy.cross_validate(service.train, service.label)
+        assert len(fold_scores) == 5
+        assert all(0 <= score <= 1 for score in fold_scores)
+        assert service.learning(strategy)["RandomForest"] == pytest.approx(sum(fold_scores) / 5)
+
+    # [추가 12/16] 성능 비교(GET /titanic/scores): 결과 파일의 모델이 지금 등록된 전략과 같아야 한다
+    # (전략을 추가·삭제하고 python -m titanic.evaluate_titanic을 다시 안 돌리면 여기서 실패한다)
+    def test_model_scores_match_strategies(self, service):
+        scores = DashboardService().get_model_scores()
+        assert sorted(score["name"] for score in scores) == sorted(strategy.name for strategy in service.strategies)
+        assert [score["accuracy"] for score in scores] == sorted((score["accuracy"] for score in scores), reverse=True)
+        baseline = (1 - 342 / 891) * 100
+        for score in scores:
+            assert baseline < score["accuracy"] <= 100, score["name"]
+            assert score["accuracy_std"] >= 0, score["name"]
 
     # 순서 지키기: 전처리 전에 스코어링하거나, 전략을 고르기 전에 후처리하면 안내 메시지와 함께 막는다
     def test_requires_previous_steps(self, service):

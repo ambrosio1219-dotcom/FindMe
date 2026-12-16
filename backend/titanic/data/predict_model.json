@@ -1,0 +1,134 @@
+{
+  "model_name": "LogisticRegression",
+  "features": [
+    "Pclass",
+    "Sex",
+    "Age"
+  ],
+  "trained_at": "2026-12-16T17:36:57",
+  "data": {
+    "file": "train.csv",
+    "rows": 891,
+    "survived": 342,
+    "age_missing": 177
+  },
+  "selection": "predict_proba가 있고 과적합(학습 − 검증 정확도)이 2%p 이하인 전략 중 5겹 교차검증 평균 정확도 1등 (상위 모델 차이가 표준편차보다 작으면 우열은 단정하지 않음)",
+  "max_overfit_gap": 0.02,
+  "cv": {
+    "method": "StratifiedKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "scoring": "accuracy"
+  },
+  "baseline": {
+    "name": "Baseline",
+    "fold_scores": [
+      0.6145251396648045,
+      0.6179775280898876,
+      0.6179775280898876,
+      0.6179775280898876,
+      0.6123595505617978
+    ],
+    "accuracy_mean": 0.6162,
+    "accuracy_std": 0.0023,
+    "train_accuracy": 0.6162,
+    "overfit_gap": -0.0,
+    "has_predict_proba": true
+  },
+  "scores": [
+    {
+      "name": "RandomForest",
+      "fold_scores": [
+        0.8379888268156425,
+        0.8146067415730337,
+        0.7415730337078652,
+        0.7752808988764045,
+        0.8426966292134831
+      ],
+      "accuracy_mean": 0.8024,
+      "accuracy_std": 0.0387,
+      "train_accuracy": 0.8799,
+      "overfit_gap": 0.0775,
+      "has_predict_proba": true
+    },
+    {
+      "name": "SVM",
+      "fold_scores": [
+        0.8100558659217877,
+        0.8202247191011236,
+        0.7865168539325843,
+        0.7808988764044944,
+        0.8089887640449438
+      ],
+      "accuracy_mean": 0.8013,
+      "accuracy_std": 0.015,
+      "train_accuracy": 0.8103,
+      "overfit_gap": 0.009,
+      "has_predict_proba": false
+    },
+    {
+      "name": "DecisionTree",
+      "fold_scores": [
+        0.8324022346368715,
+        0.797752808988764,
+        0.7640449438202247,
+        0.7696629213483146,
+        0.8146067415730337
+      ],
+      "accuracy_mean": 0.7957,
+      "accuracy_std": 0.026,
+      "train_accuracy": 0.8799,
+      "overfit_gap": 0.0842,
+      "has_predict_proba": true
+    },
+    {
+      "name": "LogisticRegression",
+      "fold_scores": [
+        0.8044692737430168,
+        0.797752808988764,
+        0.7921348314606742,
+        0.7696629213483146,
+        0.7865168539325843
+      ],
+      "accuracy_mean": 0.7901,
+      "accuracy_std": 0.0118,
+      "train_accuracy": 0.8002,
+      "overfit_gap": 0.0101,
+      "has_predict_proba": true
+    },
+    {
+      "name": "NaiveBayes",
+      "fold_scores": [
+        0.7877094972067039,
+        0.7752808988764045,
+        0.7865168539325843,
+        0.7640449438202247,
+        0.8202247191011236
+      ],
+      "accuracy_mean": 0.7868,
+      "accuracy_std": 0.0188,
+      "train_accuracy": 0.7868,
+      "overfit_gap": 0.0,
+      "has_predict_proba": true
+    }
+  ],
+  "hyperparameters": {
+    "C": "deprecated",
+    "alpha": 1.0,
+    "class_weight": null,
+    "dual": "deprecated",
+    "fit_intercept": true,
+    "intercept_scaling": "deprecated",
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "random_state": null,
+    "solver": "auto",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "sklearn_version": "1.10.0",
+  "pandas_version": "3.1.2",
+  "joblib_version": "1.6.0"
+}
