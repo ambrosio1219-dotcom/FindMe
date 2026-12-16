@@ -16,7 +16,14 @@ next-env.d.ts
 *.tsbuildinfo
 dist/
 build/
+.vite/
 *.log
+
+# Vercel 로컬 설정 (vercel CLI가 만드는 프로젝트 연결 정보)
+.vercel/
+
+# Obsidian 노트 (개인 메모. 저장소에 올리지 않는다)
+vault/
 
 # 에디터 / OS
 .vscode/
