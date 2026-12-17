@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { FileText, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,21 @@ type FilePreview = {
   columns: string[];
   rows: (string | null)[][];
 };
-type UploadResult = { filename: string; size: number; preview: FilePreview | null; preview_error: string | null };
+// [추가 12/17] seoul_dataset = 서울 CCTV 자료(CCTV·범죄·인구)로 알아봐서 backend/launcher/seoul/data에 변환·저장했을 때 (아니면 null)
+// seoul_error = 서울 자료로 보이지만 연도·형식이 맞지 않아 저장하지 않은 이유 (백엔드가 만든 화면용 문구)
+type SeoulDataset = { dataset: "cctv" | "crime" | "population"; saved_as: string };
+type UploadResult = {
+  filename: string;
+  size: number;
+  preview: FilePreview | null;
+  preview_error: string | null;
+  seoul_dataset: SeoulDataset | null;
+  seoul_error: string | null;
+};
+const SEOUL_LABELS: Record<SeoulDataset["dataset"], string> = { cctv: "CCTV", crime: "범죄", population: "인구" };
+// [추가 12/17] GET /feature/files 응답 항목 (backend/launcher/feature/model/feature_model.py의 StoredFile과 같은 모양)
+// uploaded_at = 마지막으로 저장된 시각 (ISO 문자열, UTC)
+type StoredFile = { filename: string; size: number; uploaded_at: string };
 
 export function FileUpload() {
   const [file, setFile] = useState<File | null>(null);
@@ -29,6 +44,13 @@ export function FileUpload() {
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState<UploadResult | null>(null);
+  const [storedFiles, setStoredFiles] = useState<StoredFile[] | null>(null); // [추가 12/17] 업로드된 파일 목록 (null = 불러오는 중)
+  const [storedFilesError, setStoredFilesError] = useState("");
+
+  // [추가 12/17] 화면이 열릴 때 업로드된 파일 목록을 불러옴
+  useEffect(() => {
+    api<StoredFile[]>("/feature/files").then(setStoredFiles, (error: Error) => setStoredFilesError(error.message));
+  }, []);
 
   function choose(picked: File | undefined) {
     if (!picked) return;
@@ -51,6 +73,14 @@ export function FileUpload() {
     try {
       setSaved(await api<UploadResult>("/feature/upload", form));
       setFile(null);
+      // [추가 12/17] 방금 올린 파일이 아래 목록에 보이게 다시 불러옴
+      api<StoredFile[]>("/feature/files").then(
+        (list) => {
+          setStoredFiles(list);
+          setStoredFilesError("");
+        },
+        (listError: Error) => setStoredFilesError(listError.message),
+      );
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "업로드 오류");
     } finally {
@@ -121,8 +151,52 @@ export function FileUpload() {
         </div>
 
         {saved && <UploadPreview result={saved} />}
+
+        <StoredFileList files={storedFiles} error={storedFilesError} />
       </CardContent>
     </Card>
+  );
+}
+
+// [추가 12/17] 업로드된 파일 목록: 지금 backend/launcher/feature/data 에 저장돼 있는 파일 (최근에 저장한 것부터)
+// 파일 이름이 길어도 다 보이게 줄바꿈 (shadcn TableCell 기본값 whitespace-nowrap을 풀어 줌)
+function StoredFileList({ files, error }: { files: StoredFile[] | null; error: string }) {
+  let content: ReactNode;
+  if (error) content = <p role="alert" className="text-sm text-destructive">{error}</p>;
+  else if (files === null) content = <p className="text-sm text-muted-foreground">불러오는 중…</p>;
+  else if (files.length === 0) content = <p className="text-sm text-muted-foreground">아직 업로드한 파일이 없어요.</p>;
+  else
+    content = (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>파일 이름</TableHead>
+            <TableHead className="text-right">크기</TableHead>
+            <TableHead className="text-right">올린 시각</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {files.map((stored) => (
+            <TableRow key={stored.filename}>
+              <TableCell className="whitespace-normal">
+                <div className="flex items-center gap-2">
+                  <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span>{stored.filename}</span>
+                </div>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{(stored.size / 1024).toFixed(1)} KB</TableCell>
+              <TableCell className="text-right tabular-nums">{new Date(stored.uploaded_at).toLocaleString("ko-KR")}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 className="font-semibold">업로드된 파일{files && files.length > 0 && ` (${files.length}개)`}</h2>
+      {content}
+    </section>
   );
 }
 
@@ -135,6 +209,14 @@ function UploadPreview({ result }: { result: UploadResult }) {
     <section className="flex flex-col gap-3 rounded-lg border p-4">
       <h2 className="font-semibold">업로드 결과</h2>
       {result.preview_error && <p role="alert" className="text-sm text-destructive">{result.preview_error}</p>}
+      {result.seoul_dataset && (
+        <p className="text-sm">
+          서울 CCTV <span className="font-medium">{SEOUL_LABELS[result.seoul_dataset.dataset]}</span> 자료로 바꿔{" "}
+          <span className="font-medium">seoul/data/{result.seoul_dataset.saved_as}</span>에 저장했어요.{" "}
+          <Link href="/seoul-cctv" className="underline underline-offset-4">서울 CCTV 표</Link>에 바로 반영돼요.
+        </p>
+      )}
+      {result.seoul_error && <p role="alert" className="text-sm text-destructive">{result.seoul_error}</p>}
       {preview && (
         <>
           <p className="text-sm">

@@ -50,6 +50,12 @@ export function LoginForm({
     }
   }
 
+  function startGoogleLogin() {
+    const url = new URL("/api/auth/google", window.location.origin);
+    url.searchParams.set("origin", window.location.origin);
+    window.location.assign(url);
+  }
+
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
@@ -97,8 +103,10 @@ export function LoginForm({
                 <Button type="submit" disabled={pending}>
                   {pending ? "로그인 중…" : "로그인"}
                 </Button>
-                {/* 아직 기능 없음: Supabase에서 Google 로그인을 켜야 동작 */}
-                <Button variant="outline" type="button">
+                {/* [수정 12/17] 구글 간편 로그인: 백엔드 /auth/google로 페이지를 옮기면 구글을 거쳐 쿠키가 생긴 채 /login으로 돌아옴 */}
+                {/* 지금 주소(origin)를 같이 보내 돌아올 곳을 알려 줌. 백엔드가 허용 목록으로 확인 */}
+                {/* 구글까지 갔다 와야 해서 router.push가 아닌 전체 페이지 이동 */}
+                <Button variant="outline" type="button" onClick={startGoogleLogin}>
                   Google로 로그인
                 </Button>
                 <FieldDescription className="text-center">

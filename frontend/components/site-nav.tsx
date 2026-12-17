@@ -38,7 +38,7 @@ function ThemeToggle() {
 
 const MENU = [
   { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }] },
-  { group: "데이터", items: [{ path: "/titanic", label: "🚢 타이타닉 데이터" }] },
+  { group: "데이터", items: [{ path: "/titanic", label: "🚢 타이타닉 데이터" }, { path: "/seoul-cctv", label: "📹 서울 CCTV" }] },
   { group: "관리자", adminOnly: true, items: [{ path: "/admin", label: "관리자" }] },
 ];
 

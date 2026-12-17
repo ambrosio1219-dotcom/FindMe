@@ -1,9 +1,12 @@
 from fastapi import APIRouter, HTTPException, UploadFile
 
-from launcher.feature.model.feature_model import UploadResult
+from launcher.feature.model.feature_model import StoredFile, UploadResult
 from launcher.feature.service.feature_service import FeatureService
 
 router = APIRouter(prefix="/feature")
+# [추가 12/17] 조회 전용 라우터: main.py가 require_frontend 없이 연결한다
+# 브라우저는 같은 주소로 보내는 GET에 Origin 헤더를 붙이지 않아서, router(require_frontend 걸림)에 두면 화면에서 403이 난다
+read_router = APIRouter(prefix="/feature")
 service = FeatureService()
 
 @router.get("")
@@ -20,3 +23,8 @@ async def upload_feature_file(file: UploadFile):
     if not (file.filename or "").lower().endswith((".csv", ".xls", ".xlsx")):
         raise HTTPException(400, "CSV·XLS·XLSX 파일만 올릴 수 있어요.")
     return await service.save_upload(file)
+
+# [추가 12/17] 업로드된 파일 목록: GET /feature/files → data 폴더의 파일 이름·크기·저장 시각 (최근 것부터)
+@read_router.get("/files", response_model=list[StoredFile])
+def list_feature_files():
+    return service.list_files()

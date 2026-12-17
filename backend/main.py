@@ -1,15 +1,22 @@
+import base64
+import hashlib
 import os
 import re
+import secrets
 from pathlib import Path
+from urllib.parse import urlencode
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from titanic.controller.titanic_controller import router as titanic_router
 from launcher.feature.controller.feature_controller import router as feature_router
+from launcher.feature.controller.feature_controller import read_router as feature_read_router
+from launcher.seoul.controller.indicator_controller import router as seoul_indicator_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -23,6 +30,7 @@ FRONTEND_ORIGINS = [
     "https://www.paulrs.com",  # 운영 도메인 (API 서버)
 ]
 COOKIE = "naebiseo_access"
+GOOGLE_VERIFIER = "naebiseo_google_verifier"  # [추가 12/17] 구글 로그인 시작~콜백 사이에만 쓰는 PKCE 확인값 쿠키
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
@@ -101,6 +109,10 @@ def require_frontend(request: Request):
 # [추가 12/14] 피처 작업 파일 업로드 /feature/... (launcher/feature/controller/feature_controller.py)
 # 파일을 저장하는 POST가 있어서 require_frontend를 건다 (위에서 정의한 뒤에 걸어야 해서 여기서 연결)
 app.include_router(feature_router, dependencies=[Depends(require_frontend)])
+# [추가 12/17] 피처 작업 조회 GET /feature/files: 상태를 바꾸지 않고, 브라우저는 같은 주소 GET에 Origin을 붙이지 않아서 require_frontend 없이 연결
+app.include_router(feature_read_router)
+# [추가 12/17] 서울 CCTV 05 지표 GET /seoul/indicators (launcher/seoul/controller/indicator_controller.py): 조회만 해서 require_frontend 없이 연결
+app.include_router(seoul_indicator_router)
 
 
 def is_admin(email: str) -> bool:
@@ -157,6 +169,50 @@ async def login(data: Credentials, response: Response):
     )
     email = session["user"]["email"]
     return {"email": email, "is_admin": is_admin(email)}
+
+
+# [추가 12/17] 구글 간편 로그인: 시작(/auth/google)과 콜백(/auth/callback)을 백엔드가 처리하고 토큰은 /login과 같은 쿠키에 넣는다
+# 흐름: 버튼 → /auth/google → Supabase → 구글 → Supabase → /auth/callback?code= → 쿠키 → /login (app-shell.tsx가 /ai·/admin으로 옮김)
+# origin은 버튼이 보낸 프론트 주소. 허용 목록에 있는 주소로만 돌아가게 한다 (Vercel을 거치면 원래 주소 헤더가 바뀔 수 있어 직접 받음)
+@app.get("/auth/google")
+def google_login(origin: str):
+    if origin not in FRONTEND_ORIGINS:
+        raise HTTPException(400, "허용되지 않은 요청입니다.")
+    url = os.getenv("SUPABASE_URL")
+    if not url:
+        raise HTTPException(503, "백엔드의 Supabase 환경 변수를 확인하세요.")
+    # PKCE: 확인값은 이 브라우저 쿠키에만 두고 Supabase에는 해시만 보낸다. 콜백에서 둘이 맞아야 토큰을 준다 (남의 code를 끼워 넣는 공격 방지)
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    query = urlencode({
+        "provider": "google",
+        "redirect_to": f"{origin}/api/auth/callback",  # Supabase 대시보드 URL Configuration의 Redirect URLs에 있어야 함
+        "code_challenge": challenge,
+        "code_challenge_method": "s256",
+    })
+    response = RedirectResponse(f"{url.rstrip('/')}/auth/v1/authorize?{query}", status_code=302)
+    response.set_cookie(GOOGLE_VERIFIER, verifier, httponly=True, samesite="lax", max_age=600)
+    return response
+
+
+@app.get("/auth/callback")
+async def google_callback(code: str | None = None, naebiseo_google_verifier: str | None = Cookie(default=None)):
+    # 성공·실패 모두 /login으로 보낸다 (상대 주소라 브라우저가 지금 프론트 주소 기준으로 이동)
+    # 로그인됐으면 app-shell.tsx가 관리자는 /admin, 그 외는 /ai로 옮기고, 취소·실패면 로그인 화면이 그대로 보인다
+    response = RedirectResponse("/login", status_code=302)
+    response.delete_cookie(GOOGLE_VERIFIER, httponly=True, samesite="lax")
+    if code and naebiseo_google_verifier:
+        result = await auth_request(
+            "POST", "token?grant_type=pkce",
+            body={"auth_code": code, "code_verifier": naebiseo_google_verifier},
+        )
+        if result.is_success:
+            session = result.json()
+            response.set_cookie(
+                COOKIE, session["access_token"], httponly=True, samesite="lax",
+                max_age=session["expires_in"],
+            )
+    return response
 
 
 @app.get("/me")

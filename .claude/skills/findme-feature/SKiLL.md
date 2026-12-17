@@ -13,16 +13,18 @@
   → lib/api.ts의 api("/feature/upload", FormData)
   → POST /feature/upload (controller) → FeatureService.save_upload() → data/<파일 이름>
   → FeatureService.read_preview() → 응답의 preview → 화면의 "업로드 결과" 표
+  → GET /feature/files (read_router) → FeatureService.list_files() → 화면 맨 아래 "업로드된 파일" 표 (화면이 열릴 때와 업로드가 끝난 뒤 불러옴)
 ```
 
 | 파일 | 책임 |
 |---|---|
 | `controller/feature_controller.py` | 라우터 `/feature`. 입력 검사(확장자), 서비스 호출, 응답 반환만 한다 |
-| `service/feature_service.py` | 파일 저장과 미리보기(`read_preview`). 앞으로 생길 읽기, 검증, 전처리, 한글 열 → 영어 키 매핑도 여기서 한다 |
-| `model/feature_model.py` | Pydantic 응답 모델 `UploadResult`, `FilePreview`. `FeatureModel`은 빈 자리다 |
-| `data/` | 업로드한 원본 파일 (`cctv_in_seoul.csv`, `pop_in_seoul.xls`, `서울시 자치구 (범죄예방 수사용) CCTV 설치현황('26.6.30 기준).xlsx`, `5대+범죄+발생장소별+현황_20261216175923.xlsx`) |
+| `service/feature_service.py` | 파일 저장, 미리보기(`read_preview`), 저장된 파일 목록(`list_files`), 서울 CCTV 자료면 `launcher/seoul/service/dataset_service.py`의 `DatasetService.save_upload`로 변환해 `launcher/seoul/data`에 저장(12/17). 앞으로 생길 읽기, 검증, 전처리, 한글 열 → 영어 키 매핑도 여기서 한다 |
+| `model/feature_model.py` | Pydantic 응답 모델 `UploadResult`, `FilePreview`, `StoredFile`. `FeatureModel`은 빈 자리다 |
+| `data/` | 업로드한 원본 파일. 2026-12-17 기준 `cctv.xlsx`, `crime.csv`, `population.csv` 3개(교수님 자료처럼 범죄·인구는 CSV로 맞춤, UTF-8 BOM. `population.csv`는 머리글 한 줄 `년도, 시군구, 세대수, 인구수(_남자·_여자), 한국인(…), 등록외국인(…), 세대당인구, 65세이상고령자` 25행(2025년 연간, 열린데이터광장 등록인구 CSV `등록인구_20261217110441.csv`를 변환, 서울 합계 행 제외, 원본과 모든 칸 대조함). `crime.csv`는 교수님 자료와 같은 세로형 `년도, 시군구, 범죄, 발생건수, 체포수` 2014~2025년 1,500행으로 바꿨다(서울 합계·소계 제외, 원본 `-`는 빈칸, 원본 엑셀과 모든 칸 대조함). 메타정보 CSV는 사용자 요청으로 지움). 같은 파일을 `launcher/seoul/data`에도 복사해 두었다. 아래 3절 기록은 그 전에 지운 파일 기준이다 |
 
 - `main.py`가 라우터 전체에 `require_frontend`를 건다. 새 엔드포인트도 `Origin` 헤더가 있어야 하므로 curl로 확인할 때 `-H "Origin: http://127.0.0.1:5173"`을 넣는다.
+  - 예외: 화면에서 부르는 조회(GET)는 `read_router`에 둔다. 브라우저는 같은 주소로 보내는 GET에 `Origin`을 붙이지 않고 Next.js 프록시도 붙여 주지 않아서, `router`에 두면 화면에서 403이 난다(2026-12-17 확인). 상태를 바꾸는 요청은 계속 `router`에 둔다.
 - 화면 주소는 `/titanic/...` 아래에 있지만 모듈은 타이타닉과 별개다. 주소를 옮기려면 먼저 사용자에게 묻는다.
 - `FeatureModel` 빈 클래스와 `GET /feature`의 자리 표시 응답은 나중에 채울 자리다. 버그로 보고 고치거나 지우지 않는다.
 
@@ -56,7 +58,8 @@
 - CSV는 UTF-8로 읽고, 실패하면 CP949(한글 윈도우 엑셀이 저장하는 인코딩)로 다시 읽는다.
 - 소수점 아래가 0인 실수는 정수로 보여 준다(`935.0` → `935`). 엑셀은 빈 칸이 섞인 열의 정수를 실수로 읽기 때문이다.
 - 읽기에 실패해도 저장은 이미 끝났으므로 200으로 응답한다. `preview`는 null, `preview_error`에는 안내 문구를 넣는다. 실제 오류 내용은 서버 로그에만 남긴다.
-- 테스트: `launcher/feature/test_feature.py` 4개(열 이름, CP949 CSV, 깨진 엑셀, 거절되는 확장자). 실제 `data/` 대신 임시 폴더를 쓴다.
+- 테스트: `launcher/feature/test_feature.py` 6개(열 이름, CP949 CSV, 깨진 엑셀, 거절되는 확장자, 업로드된 파일 목록, 폴더 없을 때 빈 목록). 실제 `data/` 대신 임시 폴더를 쓴다.
+  - 목록 테스트 2개는 일부러 구현을 망가뜨린 경우 3가지(정렬 순서 뒤집기, 폴더 없을 때 처리 빼기, 목록 API를 `require_frontend` 라우터에 두기)를 모두 잡아내는 것을 확인했다(2026-12-17).
   - 일부러 구현을 망가뜨린 경우 5가지(CP949 다시 읽기 제거, 100행 제한 어김, 빈 칸 처리 누락, 읽기 실패를 오류로 냄, 원본 일부만 저장)를 모두 잡아내는 것을 확인했다.
 - curl로 한글 이름 파일을 올리면 Git Bash의 curl이 이름을 CP949로 보내서, 이름이 깨진 파일이 `data/`에 따로 생긴다. 한글 이름 파일은 화면에서 올려 확인한다.
 
