@@ -47,6 +47,7 @@ def test_google_login_sends_to_supabase_with_pkce(client, monkeypatch):
     query = {key: values[0] for key, values in parse_qs(location.query).items()}
     assert query["provider"] == "google" and query["code_challenge_method"] == "s256"
     assert query["redirect_to"] == f"{ORIGIN}/api/auth/callback"
+    assert query["prompt"] == "select_account"  # 구글이 매번 계정 선택 창을 띄움
     # 쿠키의 확인값을 해시하면 Supabase에 보낸 값과 같아야 한다
     verifier = response.cookies[main.GOOGLE_VERIFIER]
     expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()

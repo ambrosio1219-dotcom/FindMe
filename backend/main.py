@@ -189,6 +189,8 @@ def google_login(origin: str):
         "redirect_to": f"{origin}/api/auth/callback",  # Supabase 대시보드 URL Configuration의 Redirect URLs에 있어야 함
         "code_challenge": challenge,
         "code_challenge_method": "s256",
+        # [추가 12/17] 매번 구글 계정 선택 창을 띄운다: 계정이 여러 개인 사람이 고를 수 있고, 로그아웃 뒤 같은 계정으로 바로 들어가지 않게 (Supabase가 구글에 그대로 전달)
+        "prompt": "select_account",
     })
     response = RedirectResponse(f"{url.rstrip('/')}/auth/v1/authorize?{query}", status_code=302)
     response.set_cookie(GOOGLE_VERIFIER, verifier, httponly=True, samesite="lax", max_age=600)

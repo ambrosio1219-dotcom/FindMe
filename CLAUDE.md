@@ -182,7 +182,7 @@ shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd front
 | `POST /login` | 이메일·비밀번호 로그인, 토큰을 httpOnly 쿠키로 설정, 본문은 이메일과 관리자 여부 | `/auth/v1/token` |
 | `GET /me` | 쿠키 토큰으로 로그인 사용자와 관리자 여부 확인 | `/auth/v1/user` |
 | `POST /logout` | 세션 종료, 쿠키 삭제 | `/auth/v1/logout` |
-| `GET /auth/google?origin=` | 구글 간편 로그인 시작: `origin`(프론트 주소, `FRONTEND_ORIGINS`에 없으면 400)으로 돌아오도록 Supabase 구글 로그인으로 302. PKCE 확인값은 httpOnly 쿠키 `naebiseo_google_verifier`(10분)에만 두고 Supabase에는 해시만 보냄. 로그인 화면 "Google로 로그인" 버튼이 페이지 이동으로 부름 | `/auth/v1/authorize` (브라우저 이동) |
+| `GET /auth/google?origin=` | 구글 간편 로그인 시작: `origin`(프론트 주소, `FRONTEND_ORIGINS`에 없으면 400)으로 돌아오도록 Supabase 구글 로그인으로 302. PKCE 확인값은 httpOnly 쿠키 `naebiseo_google_verifier`(10분)에만 두고 Supabase에는 해시만 보냄. `prompt=select_account`로 구글 계정 선택 창을 매번 띄움. 로그인 화면 "Google로 로그인" 버튼이 페이지 이동으로 부름 | `/auth/v1/authorize` (브라우저 이동) |
 | `GET /auth/callback?code=` | 구글 간편 로그인 콜백: `code`와 확인값 쿠키로 토큰을 받아 `/login`과 같은 쿠키(`naebiseo_access`)를 설정하고 `/login`으로 302(로그인됐으면 화면이 `/ai`·`/admin`으로 옮김). 취소·실패·확인값 없음도 `/login`으로 302(쿠키 없음). Supabase 대시보드 Redirect URLs에 `<프론트 주소>/api/auth/callback`이 있어야 함 | `/auth/v1/token?grant_type=pkce` |
 | `POST /chat` | 규칙 기반 답변 (로그인 필요) | 인증 확인만 |
 | `GET /titanic` | 타이타닉 대시보드 통계 4칸 `{key, value}` (한글 라벨은 프론트가 key로 붙임) (학습·테스트 데이터 수, 학습 데이터 생존자 수·생존율을 `train.csv`·`test.csv`에서 계산, 로그인 불필요) | 없음 |
