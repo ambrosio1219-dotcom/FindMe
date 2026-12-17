@@ -227,14 +227,14 @@ def test_extract_police_reads_coordinates(monkeypatch, capsys):
     asked = fake_google(monkeypatch, {"status": "OK", "results": [place("대한민국 서울특별시 종로구 율곡로 46", "종로구")]})
     frame = GMAPService().extract_police()
     assert list(frame.columns) == ["police_station", "address", "latitude", "longitude", "district"]
-    assert len(frame) == len(asked) == 31 and frame["police_station"].is_unique
+    assert len(frame) == len(asked) == 25 and frame["police_station"].is_unique
     first = frame.iloc[0]
     assert (first["police_station"], first["latitude"], first["longitude"], first["district"]) == ("서울중부경찰서", 37.5759, 126.9844, "종로구")
     assert "language=ko" in asked[0] and "%EC%84%9C%EC%9A%B8%EC%A4%91%EB%B6%80" in asked[0]  # 주소 자리에 경찰서 이름
-    # 터미널 표: 위 테두리·머리글 + (구분선·행) × 31 + 아래 테두리, 구 다음 경찰서 가나다순, 주소는 "대한민국 서울특별시"를 뗌
+    # 터미널 표: 위 테두리·머리글 + (구분선·행) × 25 + 아래 테두리, 구 다음 경찰서 가나다순, 주소는 "대한민국 서울특별시"를 뗌
     printed = capsys.readouterr().out.splitlines()
     cells = lambda text: [cell.strip() for cell in text.split("│")[1:-1]]
-    assert len(printed) == 65
+    assert len(printed) == 53
     assert cells(printed[1]) == ["구", "경찰서", "위도", "경도", "주소"]
     assert cells(printed[3]) == ["종로구", "서울강남경찰서", "37.5759", "126.9844", "종로구 율곡로 46"]
     # 한글을 두 칸으로 세면 모든 줄의 끝이 맞는다
@@ -247,14 +247,14 @@ def test_extract_police_reads_coordinates(monkeypatch, capsys):
 
 def test_save_police_writes_table_as_csv(monkeypatch, tmp_path):
     # [추가 12/17] 터미널 표와 같은 머리글·순서·값으로 저장한다 (다른 자료처럼 utf-8-sig)
-    monkeypatch.setattr(GMAPService, "POLICE_CSV", tmp_path / "police.csv")
+    monkeypatch.setattr(GMAPService, "POLICE_CSV", tmp_path / "police_station.csv")
     rows = [
         {"police_station": "서울중부경찰서", "address": "대한민국 서울특별시 중구 퇴계로 67", "latitude": 37.55990389999999, "longitude": 126.9794911, "district": "중구"},
         {"police_station": "서울강남경찰서", "address": "대한민국 서울특별시 강남구 테헤란로114길 11", "latitude": 37.5094352, "longitude": 127.0669578, "district": "강남구"},
     ]
     GMAPService().save_police(rows)
-    assert (tmp_path / "police.csv").read_bytes().startswith(b"\xef\xbb\xbf")
-    assert (tmp_path / "police.csv").read_text(encoding="utf-8-sig").splitlines() == [
+    assert (tmp_path / "police_station.csv").read_bytes().startswith(b"\xef\xbb\xbf")
+    assert (tmp_path / "police_station.csv").read_text(encoding="utf-8-sig").splitlines() == [
         "구,경찰서,위도,경도,주소",
         "강남구,서울강남경찰서,37.5094352,127.0669578,강남구 테헤란로114길 11",
         "중구,서울중부경찰서,37.5599039,126.9794911,중구 퇴계로 67",
@@ -262,11 +262,11 @@ def test_save_police_writes_table_as_csv(monkeypatch, tmp_path):
 
 
 def test_police_csv_has_all_stations():
-    # [추가 12/17] 저장된 police.csv: 31개 경찰서가 빠짐없이, 25개 구, 좌표는 서울 범위 안
+    # [추가 12/17] 저장된 police_station.csv: 교수님처럼 구마다 경찰서 1곳(25개 구 모두), 좌표는 서울 범위 안
     frame = pd.read_csv(GMAPService.POLICE_CSV, encoding="utf-8-sig")
     assert list(frame.columns) == GMAPService.TABLE_HEADERS
     assert sorted(frame["경찰서"]) == sorted(GMAPService.POLICE_STATIONS)
-    assert frame["구"].nunique() == 25
+    assert frame["구"].nunique() == len(frame) == 25
     assert frame["위도"].between(37.4, 37.7).all() and frame["경도"].between(126.7, 127.2).all()
 
 
@@ -284,7 +284,7 @@ def test_extract_police_finds_district_by_coordinates(monkeypatch):
         {"status": "OK", "results": [place("대한민국 서울특별시 노원구", "노원구")]},
     )
     frame = GMAPService().extract_police()
-    assert set(frame["district"]) == {"노원구"} and len(asked) == 62
+    assert set(frame["district"]) == {"노원구"} and len(asked) == 50
     assert "latlng=37.6542%2C127.0568" in asked[1] and "result_type=sublocality_level_1" in asked[1]
 
 

@@ -1,4 +1,4 @@
-from pathlib import Path  # [추가 12/17] police.csv 저장 경로
+from pathlib import Path  # [추가 12/17] police_station.csv 저장 경로
 
 
 class GMAPService:
@@ -8,22 +8,21 @@ class GMAPService:
         pass
 
     # [추가 12/17] 03 Geocoding: 경찰서 이름 → Google Geocoding API → 주소·위도·경도 → 자치구 (교수님 03단계, 선택 실습)
-    # 서울경찰청 산하 31개 경찰서 (위키백과 '서울특별시경찰청' 문서로 12/17 확인)
+    # [수정 12/17] 교수님 저장소(police_station.csv)처럼 구마다 1곳, 25개: 구 이름 경찰서, 중구는 중부경찰서
+    # 서울경찰청 31개 중 같은 구의 두 번째 경찰서(남대문·혜화·종암·서부·방배·수서)는 빼서 구 이름으로 합칠 때 줄이 늘지 않게 한다
     POLICE_STATIONS = (
-        "서울중부경찰서", "서울종로경찰서", "서울남대문경찰서", "서울서대문경찰서", "서울혜화경찰서",
-        "서울용산경찰서", "서울성북경찰서", "서울동대문경찰서", "서울마포경찰서", "서울영등포경찰서",
-        "서울성동경찰서", "서울동작경찰서", "서울광진경찰서", "서울서부경찰서", "서울강북경찰서",
-        "서울금천경찰서", "서울중랑경찰서", "서울강남경찰서", "서울관악경찰서", "서울강서경찰서",
-        "서울강동경찰서", "서울종암경찰서", "서울구로경찰서", "서울서초경찰서", "서울양천경찰서",
-        "서울송파경찰서", "서울노원경찰서", "서울방배경찰서", "서울은평경찰서", "서울도봉경찰서",
-        "서울수서경찰서",
+        "서울중부경찰서", "서울종로경찰서", "서울서대문경찰서", "서울용산경찰서", "서울성북경찰서",
+        "서울동대문경찰서", "서울마포경찰서", "서울영등포경찰서", "서울성동경찰서", "서울동작경찰서",
+        "서울광진경찰서", "서울강북경찰서", "서울금천경찰서", "서울중랑경찰서", "서울강남경찰서",
+        "서울관악경찰서", "서울강서경찰서", "서울강동경찰서", "서울구로경찰서", "서울서초경찰서",
+        "서울양천경찰서", "서울송파경찰서", "서울노원경찰서", "서울은평경찰서", "서울도봉경찰서",
     )
     GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
     KEY_NAME = "GOOGLE_GEOCODING_API_KEY"  # backend/.env의 서버용 키 (애플리케이션 제한 없음, Geocoding API만). 브라우저 지도용 GOOGLE_MAPS_API_KEY와 다른 키
     COLUMNS = ["police_station", "address", "latitude", "longitude", "district"]
 
     def extract_police(self):
-        # 경찰서 위치 좌표 추출: 31개 경찰서마다 Geocoding을 한 번씩 불러 DataFrame으로 돌려준다 (예: 서울종로경찰서 → 종로구)
+        # 경찰서 위치 좌표 추출: 25개 경찰서(구마다 1곳)마다 Geocoding을 한 번씩 불러 DataFrame으로 돌려준다 (예: 서울종로경찰서 → 종로구)
         # 하나라도 실패하면 그 경찰서 이름과 이유로 멈춘다. 호출 1번 = 무료 사용량 1건
         import pandas as pd
 
@@ -64,9 +63,9 @@ class GMAPService:
             print(line(cells, center=False))
         print(border("└", "┴", "┘"))
 
-    # [추가 12/17] 터미널 표와 police.csv는 같은 머리글·같은 값을 쓴다 (crime.csv·population.csv처럼 한글 머리글, utf-8-sig)
+    # [추가 12/17] 터미널 표와 police_station.csv는 같은 머리글·같은 값을 쓴다 (crime.csv·population.csv처럼 한글 머리글, utf-8-sig)
     TABLE_HEADERS = ["구", "경찰서", "위도", "경도", "주소"]
-    POLICE_CSV = Path(__file__).resolve().parents[1] / "data" / "police.csv"
+    POLICE_CSV = Path(__file__).resolve().parents[1] / "data" / "police_station.csv"
 
     def table_rows(self, rows: list[dict]) -> list[list[str]]:
         # 구·경찰서 가나다순, 주소는 앞의 "대한민국 서울특별시"를 뗀다
@@ -78,7 +77,7 @@ class GMAPService:
         ]
 
     def save_police(self, rows: list[dict]) -> Path:
-        # 표와 같은 내용을 backend/launcher/seoul/data/police.csv로 저장한다 (있으면 덮어씀)
+        # 표와 같은 내용을 backend/launcher/seoul/data/police_station.csv로 저장한다 (있으면 덮어씀)
         import csv
 
         with open(self.POLICE_CSV, "w", encoding="utf-8-sig", newline="") as file:
@@ -146,4 +145,4 @@ class GMAPService:
 if __name__ == "__main__":
     service = GMAPService()
     frame = service.extract_police()
-    print(f"저장했습니다: {service.save_police(frame.to_dict('records'))}")  # [추가 12/17] 표 내용을 police.csv로
+    print(f"저장했습니다: {service.save_police(frame.to_dict('records'))}")  # [추가 12/17] 표 내용을 police_station.csv로
