@@ -1,4 +1,4 @@
-# [추가 12/18] 메일 보내기 POST /mail 테스트. 실제 Resend로 보내지 않고, httpx 요청을 가짜 응답으로 받아 무엇을 보내는지 본다
+# [추가 12/18] 메일 보내기 POST /send-email(main.py) 테스트. 실제 Resend로 보내지 않고, httpx 요청을 가짜 응답으로 받아 무엇을 보내는지 본다
 # 실행: backend 폴더에서 python -m pytest launcher/mail/test_mail.py -v
 import base64
 import json
@@ -52,7 +52,7 @@ def sent_payload(resend) -> dict:
 
 # 글만 보내기: 받는 주소·보내는 주소·답장 주소·제목·내용이 정해진 대로, 첨부 항목은 없음
 def test_send_text_only(client, resend):
-    response = client.post("/mail", headers=ORIGIN, data=FORM)
+    response = client.post("/send-email", headers=ORIGIN, data=FORM)
     assert response.status_code == 200
     assert response.json() == {"sent": True}
     payload = sent_payload(resend)
@@ -70,7 +70,7 @@ def test_send_with_attachments(client, resend):
         ("files", ("사진.png", b"\x89PNG fake image", "image/png")),
         ("files", ("보고서.hwp", b"fake hwp", "application/octet-stream")),
     ]
-    response = client.post("/mail", headers=ORIGIN, data=FORM, files=files)
+    response = client.post("/send-email", headers=ORIGIN, data=FORM, files=files)
     assert response.status_code == 200
     attachments = sent_payload(resend)["attachments"]
     assert [item["filename"] for item in attachments] == ["사진.png", "보고서.hwp"]
@@ -81,7 +81,7 @@ def test_send_with_attachments(client, resend):
 def test_attachment_size_limit_inclusive(client, resend):
     half = MAX_TOTAL_BYTES // 2
     files = [("files", ("a.pdf", b"a" * half, "application/pdf")), ("files", ("b.pdf", b"b" * half, "application/pdf"))]
-    assert client.post("/mail", headers=ORIGIN, data=FORM, files=files).status_code == 200
+    assert client.post("/send-email", headers=ORIGIN, data=FORM, files=files).status_code == 200
 
 
 # 화면에서 고칠 수 있는 첨부 문제는 400과 안내 문구, Resend는 부르지 않는다
@@ -93,7 +93,7 @@ def test_attachment_size_limit_inclusive(client, resend):
       ("files", ("b.pdf", b"b" * (MAX_TOTAL_BYTES // 2 + 1), "application/pdf"))], "4MB"),
 ])
 def test_attachment_errors(client, resend, files, text):
-    response = client.post("/mail", headers=ORIGIN, data=FORM, files=files)
+    response = client.post("/send-email", headers=ORIGIN, data=FORM, files=files)
     assert response.status_code == 400
     assert text in response.json()["detail"]
     assert resend["requests"] == []
@@ -109,14 +109,14 @@ def test_attachment_errors(client, resend, files, text):
     {"message": "내용"},
 ])
 def test_invalid_form(client, resend, form):
-    assert client.post("/mail", headers=ORIGIN, data=form).status_code == 422
+    assert client.post("/send-email", headers=ORIGIN, data=form).status_code == 422
     assert resend["requests"] == []
 
 
 # API 키가 없으면 503. 화면에는 설정 이름 같은 내부 정보를 보내지 않는다
 def test_missing_api_key(client, resend, monkeypatch):
     monkeypatch.delenv("RESEND_API_KEY")
-    response = client.post("/mail", headers=ORIGIN, data=FORM)
+    response = client.post("/send-email", headers=ORIGIN, data=FORM)
     assert response.status_code == 503
     assert "RESEND" not in response.json()["detail"]
     assert resend["requests"] == []
@@ -125,18 +125,18 @@ def test_missing_api_key(client, resend, monkeypatch):
 # Resend가 거절하면 502. 거절 이유(Resend 원문)는 화면에 보내지 않는다
 def test_resend_rejects(client, resend):
     resend["status"] = 403
-    response = client.post("/mail", headers=ORIGIN, data=FORM)
+    response = client.post("/send-email", headers=ORIGIN, data=FORM)
     assert response.status_code == 502
     assert "verified" not in response.json()["detail"]
 
 
 def test_resend_unreachable(client, resend):
     resend["unreachable"] = True
-    assert client.post("/mail", headers=ORIGIN, data=FORM).status_code == 502
+    assert client.post("/send-email", headers=ORIGIN, data=FORM).status_code == 502
 
 
 # 우리 화면이 아닌 곳(Origin 없음·다른 주소)에서 온 요청은 403
 @pytest.mark.parametrize("headers", [{}, {"Origin": "https://evil.example.com"}])
 def test_requires_frontend(client, resend, headers):
-    assert client.post("/mail", headers=headers, data=FORM).status_code == 403
+    assert client.post("/send-email", headers=headers, data=FORM).status_code == 403
     assert resend["requests"] == []

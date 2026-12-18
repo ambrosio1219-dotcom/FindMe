@@ -12,3 +12,5 @@ scipy
 python-calamine
 seaborn
 python-multipart
+# resend 이메일 전송 API
+resend

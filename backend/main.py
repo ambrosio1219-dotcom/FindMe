@@ -1,14 +1,17 @@
 import base64
 import hashlib
+import logging
 import os
 import re
 import secrets
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlencode
 
 import httpx
+import resend  # resend 이메일 전송 API
 from dotenv import load_dotenv
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -19,7 +22,10 @@ from launcher.feature.controller.feature_controller import read_router as featur
 from launcher.seoul.controller.indicator_controller import router as seoul_indicator_router
 from launcher.seoul.controller.map_controller import router as seoul_map_router
 from launcher.seoul.controller.seoul_controller import router as seoul_router
-from launcher.mail.controller.mail_controller import router as mail_router
+from launcher.mail.model.mail_model import MailRequest, MailResult
+from launcher.mail.service.mail_service import AttachmentError, MailConfigError, MailSendError, MailService
+from launcher.inbox.controller.inbox_controller import router as inbox_router
+from launcher.inbox.controller.inbox_controller import read_router as inbox_read_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -35,7 +41,7 @@ FRONTEND_ORIGINS = [
 COOKIE = "naebiseo_access"
 GOOGLE_VERIFIER = "naebiseo_google_verifier"  # [추가 12/17] 구글 로그인 시작~콜백 사이에만 쓰는 PKCE 확인값 쿠키
 app.add_middleware(
-    CORSMiddleware,
+    CORSMiddleware, # 행성, 수독
     allow_origins=FRONTEND_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
@@ -120,8 +126,6 @@ app.include_router(seoul_indicator_router)
 app.include_router(seoul_map_router)
 # [추가 12/18] 서울 CCTV 09 배분 시뮬레이션 POST /seoul/allocation (launcher/seoul/controller/seoul_controller.py): 계산만 하고 저장하지 않아 require_frontend 없이 연결
 app.include_router(seoul_router)
-# [추가 12/18] 메일 보내기 POST /mail (launcher/mail/controller/mail_controller.py): 로그인 없이 누구나 보낼 수 있어서 require_frontend로 우리 화면에서 온 요청만 받는다
-app.include_router(mail_router, dependencies=[Depends(require_frontend)])
 
 
 def is_admin(email: str) -> bool:
@@ -162,6 +166,18 @@ async def current_user(naebiseo_access: str | None = Cookie(default=None)):
     if not result.is_success:
         raise HTTPException(401, "다시 로그인해 주세요.")
     return result.json()
+
+
+# [추가 12/18] 관리자 전용 엔드포인트에 거는 확인: 로그인한 사용자가 ADMIN_EMAIL이 아니면 403 (화면에서 숨기는 것만으로 막지 않는다)
+async def require_admin(user=Depends(current_user)):
+    if not is_admin(user["email"]):
+        raise HTTPException(403, "관리자만 쓸 수 있습니다.")
+
+
+# [추가 12/18] 관리자 메일함 /inbox/... (launcher/inbox/controller/inbox_controller.py): 관리자만 쓴다
+# 조회 GET은 require_admin만, 상태를 바꾸는 POST(읽음 표시·답장·새 메일)는 require_frontend도 건다 (current_user 뒤에 정의돼서 여기서 연결)
+app.include_router(inbox_read_router, dependencies=[Depends(require_admin)])
+app.include_router(inbox_router, dependencies=[Depends(require_frontend), Depends(require_admin)])
 
 
 @app.post("/login", dependencies=[Depends(require_frontend)])
@@ -263,3 +279,30 @@ def chat(data: Question):
         return {"answer": f"{CURRENCIES[country]}입니다."}
 
     return {"answer": "해당 정보가 없습니다."}
+
+
+# [수정 12/18] 메일 보내기 POST /send-email: 교수님 프롬프트대로 main.py에 둠 (원래 POST /mail, launcher/mail/controller/mail_controller.py)
+# 화면: 푸터 아이콘 줄 마지막 메일 아이콘 → frontend/components/mail-dialog.tsx "메일 보내기" 창
+# 로그인 없이 누구나 보낼 수 있어서 require_frontend로 우리 화면에서 온 요청만 받는다
+# 글(reply_to·message)은 MailRequest로 검증하고(형식이 틀리면 422), 첨부 검사·발송(Resend)은 MailService(launcher/mail/service/mail_service.py)에 맡긴다
+# [사용자 주석 해제 12/18] resend 라이브러리 API 키. 지금 발송은 MailService가 httpx로 같은 RESEND_API_KEY를 읽어 하므로, 이 줄은 아직 발송에 쓰이지 않는다
+resend.api_key = os.getenv("RESEND_API_KEY")
+logger = logging.getLogger(__name__)
+mail_service = MailService()
+
+
+@app.post("/send-email", response_model=MailResult, dependencies=[Depends(require_frontend)])
+async def send_email(
+    mail: Annotated[MailRequest, Form()],
+    files: Annotated[list[UploadFile] | None, File()] = None,
+) -> MailResult:
+    try:
+        return await mail_service.send(mail, files or [])
+    except AttachmentError as error:
+        raise HTTPException(400, str(error)) from error
+    except MailConfigError as error:
+        logger.error("메일 보내기 설정 없음: %s", error)
+        raise HTTPException(503, "메일 보내기가 아직 준비되지 않았어요. 주소를 복사해 직접 보내 주세요.") from error
+    except MailSendError as error:
+        logger.error("메일 보내기 실패: %s", error)
+        raise HTTPException(502, "메일을 보내지 못했어요. 잠시 후 다시 시도하거나 주소를 복사해 직접 보내 주세요.") from error

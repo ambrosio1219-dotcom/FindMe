@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
-# [추가 12/18] POST /mail 요청의 글 부분 (폼 필드 reply_to·message, 프론트 components/mail-dialog.tsx가 FormData로 보냄)
+# [추가 12/18] POST /send-email(main.py) 요청의 글 부분 (폼 필드 reply_to·message, 프론트 components/mail-dialog.tsx가 FormData로 보냄)
 # 첨부 파일(폼 필드 files)은 컨트롤러가 따로 받고, 개수·형식·크기는 MailService가 검사한다
 class MailRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # 앞뒤 공백을 지워서 공백만 쓴 내용은 빈 값(422)이 된다
@@ -14,6 +14,6 @@ class MailRequest(BaseModel):
     message: str = Field(min_length=1, max_length=5000)  # 보낼 내용
 
 
-# [추가 12/18] POST /mail 응답 (프론트 components/mail-dialog.tsx의 MailResult 타입과 필드명 일치)
+# [추가 12/18] POST /send-email 응답 (프론트 components/mail-dialog.tsx의 MailResult 타입과 필드명 일치)
 class MailResult(BaseModel):
     sent: bool  # 보냈으면 True. 못 보내면 응답 대신 오류(400·502·503)가 간다
