@@ -5,15 +5,17 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { SeoulSimulation } from "./seoul-simulation";
 
 // [수정 12/17] 서울 CCTV 실습 페이지 (☰ 메뉴 > 데이터 > 서울 CCTV): 배너 · 01~09 목차 · 고른 단계 내용
 // 단계는 주소 ?step=05 로 고른다 (서버 컴포넌트라 화면 상태 없음). 05 표만 백엔드 GET /seoul/indicators를 부르는 클라이언트 컴포넌트
+// [수정 12/18] 09는 시뮬레이션 설정(POST /seoul/allocation) + 지도(GET /seoul/map)를 묶은 클라이언트 컴포넌트 SeoulSimulation
 const GROUPS = [
   { title: "데이터 준비", steps: [["01", "데이터 수집"], ["02", "데이터 탐색"], ["03", "Geocoding API 실습 (선택)"]] },
   { title: "데이터 분석 및 설계", steps: [["04", "데이터 진단 및 전처리"], ["05", "자치구별 지표 비교"], ["06", "프로젝트 아키텍처"]] },
-  { title: "최적화 및 시각화", steps: [["07", "추천 디자인 패턴"], ["08", "최적화 알고리즘 (Strategy 패턴)"], ["09", "지도 시각화"]] },
+  { title: "최적화 및 시각화", steps: [["07", "추천 디자인 패턴"], ["08", "최적화 알고리즘 (Strategy 패턴)"], ["09", "Folium 지도 시각화"]] },
 ];
-const DONE = ["01", "03", "04", "05"]; // 내용이 있는 단계. 나머지는 "준비 중"
+const DONE = ["01", "03", "04", "05", "09"]; // 내용이 있는 단계. 나머지는 "준비 중"
 
 // 01 데이터 수집: 세 자료 모두 서울 열린데이터광장, 파일은 backend/launcher/seoul/data
 const DATASETS = [
@@ -115,6 +117,7 @@ function StepContent({ step }: { step: string }) {
     );
   }
   if (step === "05") return <SeoulIndicatorTable />;
+  if (step === "09") return <SeoulSimulation />;
   return <p className="py-10 text-center text-sm text-muted-foreground">이 단계는 아직 준비 중입니다.</p>;
 }
 

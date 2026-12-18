@@ -6,6 +6,8 @@ python-dotenv
 # 버전을 바꾸면 backend 폴더에서 python -m titanic.train_predict_model 로 모델을 다시 만든다
 scikit-learn==1.10.0
 pandas
+# 서울 CCTV 09 배분 정수계획법(scipy.optimize.milp). scikit-learn과 함께 이미 설치되지만 직접 쓰므로 적어 둔다
+scipy
 # 피처 작업 업로드 미리보기: pandas가 엑셀(.xls·.xlsx)을 읽는 엔진 (read_excel engine="calamine")
 python-calamine
 seaborn

@@ -17,6 +17,9 @@ from titanic.controller.titanic_controller import router as titanic_router
 from launcher.feature.controller.feature_controller import router as feature_router
 from launcher.feature.controller.feature_controller import read_router as feature_read_router
 from launcher.seoul.controller.indicator_controller import router as seoul_indicator_router
+from launcher.seoul.controller.map_controller import router as seoul_map_router
+from launcher.seoul.controller.seoul_controller import router as seoul_router
+from launcher.mail.controller.mail_controller import router as mail_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -113,6 +116,12 @@ app.include_router(feature_router, dependencies=[Depends(require_frontend)])
 app.include_router(feature_read_router)
 # [추가 12/17] 서울 CCTV 05 지표 GET /seoul/indicators (launcher/seoul/controller/indicator_controller.py): 조회만 해서 require_frontend 없이 연결
 app.include_router(seoul_indicator_router)
+# [추가 12/18] 서울 CCTV 09 지도 GET /seoul/map (launcher/seoul/controller/map_controller.py, 교수님 코드와 같음): 조회만 해서 require_frontend 없이 연결
+app.include_router(seoul_map_router)
+# [추가 12/18] 서울 CCTV 09 배분 시뮬레이션 POST /seoul/allocation (launcher/seoul/controller/seoul_controller.py): 계산만 하고 저장하지 않아 require_frontend 없이 연결
+app.include_router(seoul_router)
+# [추가 12/18] 메일 보내기 POST /mail (launcher/mail/controller/mail_controller.py): 로그인 없이 누구나 보낼 수 있어서 require_frontend로 우리 화면에서 온 요청만 받는다
+app.include_router(mail_router, dependencies=[Depends(require_frontend)])
 
 
 def is_admin(email: str) -> bool:
