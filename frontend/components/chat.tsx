@@ -55,16 +55,7 @@ export function Chat() {
         <h1 className="text-2xl font-semibold">FindMe</h1>
       </header>
       <section ref={log} role="log" aria-label="대화 기록" className="overflow-y-auto px-4 py-1 wrap-anywhere">
-        {messages.length === 0 && (
-          <div>
-            <p className="my-4 text-muted-foreground">나라의 수도나 통화, 태양계 행성의 순서를 물어보세요.</p>
-            <ul className="my-4 list-disc pl-10">
-              <li>한국의 수도는 어디야?</li>
-              <li>영국의 통화는 뭐야?</li>
-              <li>지구는 몇 번째 행성인가?</li>
-            </ul>
-          </div>
-        )}
+        {/* [수정 12/21] 빈 대화일 때 보이던 수도·통화·행성 질문 안내와 예시는 지움 (백엔드 /chat 답변 규칙은 그대로) */}
         {messages.map((message, index) =>
           message.role === "나" ? (
             // 내 질문: 오른쪽 정렬, GitHub 안내 상자처럼 옅은 파랑

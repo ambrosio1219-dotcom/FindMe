@@ -25,6 +25,7 @@ import {
 import { cn } from "cn";
 
 import { BrandMark } from "@/components/brand-mark";
+import type { SceneMode } from "@/components/office-3d";
 import { MailInbox } from "@/components/mail-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,8 @@ import {
 // [수정 12/21] 사무실 장면은 3D(components/office-3d.tsx): 캐릭터가 상태별로 움직이고, 이름표는 캐릭터 머리 위에 붙음
 // [추가 12/21] 페르소나 관리자(Miro) 캐릭터나 이름표를 누르면 페르소나 관리 페이지(/admin/persona)로 감
 // [추가 12/18] 메일함: 왼쪽 아이콘 줄(큰 화면)이나 채팅방 목록의 메일함 카드를 누르면 사무실 자리에 메일함(components/mail-inbox.tsx)이 나옴
+// [추가 12/21] 가운데 3D는 5개 팀 사무실을 한 장면에 십자로 놓음. 처음엔 전체 라운지(all)로 5팀을 다 보여 주고,
+//   팀(목록 카드·3D 방·팀 배지)을 누르면 그 팀으로 확대(focus), 라운지 카드나 아래 "라운지" 버튼으로 전체 보기로 돌아옴
 
 type View = "office" | "mail";
 
@@ -93,7 +96,13 @@ function countText(room: Room) {
 export function AgentOffice() {
   const [roomId, setRoomId] = useState(ROOMS[0].id);
   const [view, setView] = useState<View>("office");
+  const [sceneMode, setSceneMode] = useState<SceneMode>("all"); // [추가 12/21] 첫 화면은 5팀 전체 라운지
   const room = ROOMS.find((item) => item.id === roomId) ?? ROOMS[0];
+  const focusRoom = (id: string) => {
+    setRoomId(id);
+    setSceneMode("focus");
+  };
+  const showAll = () => setSceneMode("all");
 
   return (
     <div className="flex-1 bg-muted/70 p-3 font-sans md:p-4">
@@ -107,8 +116,14 @@ export function AgentOffice() {
           />
         ) : (
           <>
-            <RoomList selectedId={room.id} onSelect={setRoomId} onOpenMail={() => setView("mail")} />
-            <OfficeScene room={room} />
+            <RoomList
+              selectedId={room.id}
+              sceneMode={sceneMode}
+              onSelect={focusRoom}
+              onShowAll={showAll}
+              onOpenMail={() => setView("mail")}
+            />
+            <OfficeScene room={room} mode={sceneMode} onSelectRoom={focusRoom} onShowAll={showAll} />
             <RoomPanel room={room} />
           </>
         )}
@@ -155,11 +170,15 @@ function IconRail({ view, onChange }: { view: View; onChange: (view: View) => vo
 
 function RoomList({
   selectedId,
+  sceneMode,
   onSelect,
+  onShowAll,
   onOpenMail,
 }: {
   selectedId: string;
+  sceneMode: SceneMode;
   onSelect: (id: string) => void;
+  onShowAll: () => void;
   onOpenMail: () => void;
 }) {
   const position = ROOMS.findIndex((room) => room.id === selectedId) + 1;
@@ -170,35 +189,63 @@ function RoomList({
         <Button variant="ghost" size="icon-sm" disabled aria-label="뒤로 (준비 중)">
           <ChevronLeft aria-hidden="true" />
         </Button>
-        <h1 className="text-lg font-semibold">채팅방</h1>
+        <h1 className="text-base font-semibold md:text-lg">채팅방</h1>
+        {/* [추가 12/21] 휴대폰에서는 아래 메일함 카드를 숨기는 대신 여기 작은 아이콘으로 접어 둔다 (작은 화면에는 메일함 입구가 이것뿐) */}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onOpenMail}
+          aria-label={`메일함 열기 (메일 관리자 ${MAIL_MANAGER})`}
+          className="ml-auto md:hidden"
+        >
+          <Mail className="text-link" aria-hidden="true" />
+        </Button>
       </div>
 
-      <InfoCard icon={<Coffee className="size-6 text-amber-700" aria-hidden="true" />} title="라운지">
-        활동 중인 팀 {ROOMS.length}개 · 근무 중 에이전트 {AGENT_TOTAL}명
-      </InfoCard>
-      <InfoCard icon={<AlarmClock className="size-6 text-red-500" aria-hidden="true" />} title="일정방">
-        {SCHEDULE.running}개 진행 중 · 전체 {SCHEDULE.total}개
-      </InfoCard>
-      {/* 메일함 입구 (작은 화면에는 왼쪽 아이콘 줄이 없어서 여기에도 둠) */}
-      <button
-        type="button"
-        onClick={onOpenMail}
-        className="flex items-center gap-3 rounded-xl border bg-background p-3 text-left shadow-xs transition-colors hover:bg-accent"
-      >
-        <Mail className="size-6 shrink-0 text-link" aria-hidden="true" />
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold">메일함</span>
-          <span className="block text-xs text-muted-foreground">메일 관리자 {MAIL_MANAGER} 에이전트 · 읽기와 쓰기</span>
-        </span>
-      </button>
+      {/* [수정 12/21] 휴대폰에서는 라운지·일정방·메일함 카드를 숨겨 팀 5개가 첫 화면에 다 보이게 한다 (docs/agent-office-mobile-layout.md) */}
+      <div className="hidden flex-col gap-3 md:flex">
+        {/* [수정 12/21] 라운지 카드를 누르면 가운데 3D가 5팀 전체 보기로 바뀜 (전체 보기 중이면 파란 테두리) */}
+        <button
+          type="button"
+          onClick={onShowAll}
+          aria-pressed={sceneMode === "all"}
+          className={cn(
+            "flex items-center gap-3 rounded-xl border bg-background p-3 text-left shadow-xs transition-colors hover:bg-accent",
+            sceneMode === "all" && "border-link ring-2 ring-link/20",
+          )}
+        >
+          <Coffee className="size-6 shrink-0 text-amber-700" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">라운지</span>
+            <span className="block text-xs text-muted-foreground">
+              활동 중인 팀 {ROOMS.length}개 · 근무 중 에이전트 {AGENT_TOTAL}명
+            </span>
+          </span>
+        </button>
+        <InfoCard icon={<AlarmClock className="size-6 text-red-500" aria-hidden="true" />} title="일정방">
+          {SCHEDULE.running}개 진행 중 · 전체 {SCHEDULE.total}개
+        </InfoCard>
+        {/* 메일함 입구 (작은 화면에는 왼쪽 아이콘 줄이 없어서 여기에도 둠) */}
+        <button
+          type="button"
+          onClick={onOpenMail}
+          className="flex items-center gap-3 rounded-xl border bg-background p-3 text-left shadow-xs transition-colors hover:bg-accent"
+        >
+          <Mail className="size-6 shrink-0 text-link" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">메일함</span>
+            <span className="block text-xs text-muted-foreground">메일 관리자 {MAIL_MANAGER} 에이전트 · 읽기와 쓰기</span>
+          </span>
+        </button>
+      </div>
 
-      <div className="mt-2 flex items-center justify-between px-1 text-xs font-medium text-muted-foreground">
+      <div className="flex items-center justify-between px-1 text-xs font-medium text-muted-foreground md:mt-2">
         <h2>방 목록</h2>
         <span>
           {position} / {ROOMS.length}
         </span>
       </div>
-      <Button variant="outline" size="sm" className="rounded-full" disabled>
+      <Button variant="outline" size="sm" className="hidden rounded-full md:inline-flex" disabled>
         <Plus aria-hidden="true" />새 채팅방 (준비 중)
       </Button>
 
@@ -250,16 +297,29 @@ function InfoCard({ icon, title, children }: { icon: React.ReactNode; title: str
   );
 }
 
-function OfficeScene({ room }: { room: Room }) {
+function OfficeScene({
+  room,
+  mode,
+  onSelectRoom,
+  onShowAll,
+}: {
+  room: Room;
+  mode: SceneMode;
+  onSelectRoom: (id: string) => void;
+  onShowAll: () => void;
+}) {
   const router = useRouter();
   const leader = room.agents[0];
+  const all = mode === "all";
 
   return (
-    <section aria-label={`${room.name} 사무실`} className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl p-2 md:p-4">
+    <section aria-label={all ? "전체 사무실" : `${room.name} 사무실`} className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl p-2 md:p-4">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">{room.name}</h2>
-          <p className="text-sm text-muted-foreground">{countText(room)}</p>
+          <h2 className="text-2xl font-bold">{all ? "전체 사무실 (라운지)" : room.name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {all ? `활동 중인 팀 ${ROOMS.length}개 · 근무 중 에이전트 ${AGENT_TOTAL}명` : countText(room)}
+          </p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -276,11 +336,18 @@ function OfficeScene({ room }: { room: Room }) {
       <div className="min-h-0 flex-1 overflow-x-auto">
         <div className="relative isolate h-full min-h-[440px] min-w-[600px]">
           <Office3D
-            agents={room.agents}
-            renderLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} />}
+            rooms={ROOMS}
+            selectedRoomId={room.id}
+            mode={mode}
+            onSelectRoom={onSelectRoom}
+            renderAgentLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} />}
+            renderRoomBadge={(item, index) => (
+              <RoomBadge room={item} index={index} selected={item.id === room.id} onSelect={() => onSelectRoom(item.id)} />
+            )}
             clickActionOf={(agent) => (agent.name === PERSONA_MANAGER ? () => router.push(PERSONA_PATH) : undefined)}
           />
-          {room.approval && (
+          {/* 승인 요청 카드는 한 팀을 볼 때만 (전체 보기에서는 방들을 가리지 않게 숨기고, 팀 배지의 빨간 점으로 알림) */}
+          {!all && room.approval && (
             <div className="absolute top-0 left-1/2 z-20 w-80 -translate-x-1/2 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
               <ApprovalHeader approval={room.approval} />
               <p className="mt-2 text-sm">{room.approval.message}</p>
@@ -291,7 +358,8 @@ function OfficeScene({ room }: { room: Room }) {
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <Button variant="outline" size="sm" className="rounded-full bg-background" disabled>
+        {/* [수정 12/21] 한 팀을 볼 때 누르면 5팀 전체 보기로 돌아감 (전체 보기 중에는 비활성) */}
+        <Button variant="outline" size="sm" className="rounded-full bg-background" disabled={all} onClick={onShowAll}>
           <ArrowLeft aria-hidden="true" />
           라운지
         </Button>
@@ -321,6 +389,26 @@ function OfficeScene({ room }: { room: Room }) {
         </Button>
       </div>
     </section>
+  );
+}
+
+// [추가 12/21] 전체 보기에서 각 3D 방 위에 붙는 팀 배지: 누르면 그 팀으로 확대. 승인 대기 팀은 빨간 점 + "확인 필요"
+function RoomBadge({ room, index, selected, onSelect }: { room: Room; index: number; selected: boolean; onSelect: () => void }) {
+  const Icon = room.icon;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-label={`${room.name} 보기${room.approval ? " (확인 필요)" : ""}`}
+      className={cn(
+        "pointer-events-auto relative flex items-center gap-1.5 rounded-full border bg-background/95 px-2.5 py-1 text-xs font-semibold whitespace-nowrap shadow-sm transition-colors hover:bg-muted",
+        selected && "border-link ring-2 ring-link/20",
+      )}
+    >
+      {room.approval && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive" />}
+      <Icon className={cn("size-3.5", ROOM_ICON_COLORS[index])} aria-hidden="true" />
+      {room.name}
+    </button>
   );
 }
 

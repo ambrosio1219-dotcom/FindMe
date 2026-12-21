@@ -10,23 +10,23 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from titanic.controller.titanic_controller import router as titanic_router
-from launcher.feature.controller.feature_controller import router as feature_router
-from launcher.feature.controller.feature_controller import read_router as feature_read_router
-from launcher.seoul.controller.indicator_controller import router as seoul_indicator_router
-from launcher.seoul.controller.map_controller import router as seoul_map_router
-from launcher.seoul.controller.seoul_controller import router as seoul_router
-from launcher.mail.model.mail_model import MailRequest, MailResult
-from launcher.mail.service.mail_service import AttachmentError, MailConfigError, MailSendError, MailService
-from launcher.inbox.controller.inbox_controller import router as inbox_router
-from launcher.inbox.controller.inbox_controller import read_router as inbox_read_router
-from launcher.persona.controller.persona_controller import router as persona_router
-from launcher.persona.controller.persona_controller import read_router as persona_read_router
-from launcher.persona.controller.persona_controller import public_router as persona_public_router
+from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+from spokes.launcher.feature.controller.feature_controller import router as feature_router
+from spokes.launcher.feature.controller.feature_controller import read_router as feature_read_router
+from spokes.seoul.adapter.inbound.controller.indicator_controller import router as seoul_indicator_router
+from spokes.seoul.adapter.inbound.controller.map_controller import router as seoul_map_router
+from spokes.seoul.adapter.inbound.controller.seoul_controller import router as seoul_router
+from spokes.launcher.mail.model.mail_model import MailRequest, MailResult
+from spokes.launcher.mail.service.mail_service import AttachmentError, MailConfigError, MailSendError, MailService
+from spokes.launcher.inbox.controller.inbox_controller import router as inbox_router
+from spokes.launcher.inbox.controller.inbox_controller import read_router as inbox_read_router
+from spokes.launcher.persona.controller.persona_controller import router as persona_router
+from spokes.launcher.persona.controller.persona_controller import read_router as persona_read_router
+from spokes.launcher.persona.controller.persona_controller import public_router as persona_public_router
 # [수정 12/21] 로그인·로그아웃·로그인 확인·구글 로그인은 launcher/login으로 옮김. current_user·require_admin은 다른 라우터에도 걸어서 불러온다
-from launcher.login.controller.login_controller import router as login_router
-from launcher.login.controller.login_controller import read_router as login_read_router
-from launcher.login.controller.login_controller import current_user, require_admin
+from spokes.launcher.login.controller.login_controller import router as login_router
+from spokes.launcher.login.controller.login_controller import read_router as login_read_router
+from spokes.launcher.login.controller.login_controller import current_user, require_admin
 from frontend_origins import FRONTEND_ORIGINS  # [수정 12/21] 프론트 주소 허용 목록은 frontend_origins.py로 옮김
 
 load_dotenv(Path(__file__).with_name(".env"))

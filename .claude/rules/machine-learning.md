@@ -190,9 +190,9 @@
   3. 푸시한 뒤 배포가 끝나면 운영 API를 확인한다.
 - **테스트 실행**:
   - `backend` 폴더에서 `python -m pytest <경로> -v`로 실행한다.
-  - `pytest`만 입력하면 `No module named 'titanic'` 오류가 난다.
+  - 2026-12-21 `spokes` 아래 모든 폴더에 `__init__.py`를 넣은 뒤로는 `pytest <경로>`만 입력해도 실행된다. 예전에는 `No module named 'titanic'` 오류가 났다.
 
-## 14. 타이타닉 학습 서비스 기록 (`backend/titanic/`)
+## 14. 타이타닉 학습 서비스 기록 (`backend/spokes/titanic/`)
 
 아래 내용은 이 프로젝트에서 정한 것이다. 12절에 따라 다른 프로젝트에 그대로 옮기지 않는다.
 
@@ -204,15 +204,16 @@
 
 | 공통 단계 | 이 프로젝트 |
 |---|---|
-| 추출 | `service/extract_service.py` (`read_csv`, `read_train`) |
-| 도메인 모델·인코딩 | `model/titanic_model.py`: `TitanicModel.encode_*`, `to_features()` |
-| 전략 | `strategy/learning_strategy.py`(추상)와 `strategy/*_strategy.py`(구현, `create_model()`만) |
-| Context | `service/titanic_service.py`: `preprocess → modeling → learning → postprocessing → submit` |
-| API용 서비스 | `service/dashboard_service.py`: `/titanic` 엔드포인트. 학습 서비스와 분리돼 있다 |
-| 05 생존 예측 | `train_predict_model.py`(오프라인 학습·저장)와 `service/predict_service.py`(저장된 모델로 추론만). 아래 "05 생존 예측 모델" |
+| 추출 | `app/use_cases/extract_interactor.py` (`ExtractInteractor.read_csv`, `read_train`). 파일은 출력 포트 `app/ports/output/titanic_repository_port.py`를 거쳐 `adapter/outbound/repository/titanic_csv_repository.py`(`TitanicCsvRepository`, 데이터·모델 경로 `DATA_DIR`·`MODEL_PATH`·`META_PATH`)가 읽는다 |
+| 도메인 모델·인코딩 | `domain/entities/titanic_model.py`: `TitanicModel.encode_*`, `to_features()` |
+| 전략 | `domain/strategies/learning_strategy.py`(추상)와 `domain/strategies/*_strategy.py`(구현, `create_model()`만) |
+| Context | `app/use_cases/titanic_interactor.py`(`TitanicInteractor`): `preprocess → modeling → learning → postprocessing → submit` |
+| API용 서비스 | `app/use_cases/extract_interactor.py`(`ExtractInteractor`): `/titanic` 엔드포인트. 학습 인터랙터와 분리돼 있다 |
+| 05 생존 예측 | `train_predict_model.py`(오프라인 학습·저장)와 `app/use_cases/predict_interactor.py`(`PredictInteractor`, 저장된 모델로 추론만). 아래 "05 생존 예측 모델" |
+| Router·조립 | `adapter/inbound/api/v1/router/titanic_router.py`: 인터랙터에 CSV 저장소를 끼워 만든다. 입력 포트(약속)는 `app/ports/input/*_use_case.py`. 2026-12-21 헥사고날 구조로 옮기면서 옛 `app/services`(`TitanicService`·`DashboardService`·`PredictService`)는 지웠다 |
 
 **전처리 결정**
-- 피처는 6개다: `Pclass, Gender, Title, AgeGroup, FareBand, Embarked` (`TitanicService.FEATURE_COLUMNS`).
+- 피처는 6개다: `Pclass, Gender, Title, AgeGroup, FareBand, Embarked` (`TitanicInteractor.FEATURE_COLUMNS`).
   - 바꾸면 이 목록, `to_features()`, 파이프라인 열 목록, 테스트를 함께 고친다.
 - 결측값 처리와 이유:
 
@@ -250,8 +251,8 @@
 
 **05 생존 예측 모델 (`POST /predict`, 2026-12-16)**
 - 문제: 화면에서 입력한 객실 등급·성별·나이만으로 생존(1)·사망(0)과 생존 확률을 낸다. 위의 6개 피처 모델과 별개다.
-- 흐름: `train_predict_model.py`(오프라인 학습) → `data/predict_model.joblib`(전처리+모델 파이프라인 통째)·`data/predict_model.json`(학습 기록) → `PredictService`(추론만) → `POST /predict`
-  - 다시 만들기: `backend`에서 `python -m titanic.train_predict_model`. 바뀐 두 파일을 같이 커밋한다.
+- 흐름: `train_predict_model.py`(오프라인 학습) → `data/predict_model.joblib`(전처리+모델 파이프라인 통째)·`data/predict_model.json`(학습 기록) → `PredictInteractor`(추론만) → `POST /predict`
+  - 다시 만들기: `backend`에서 `python -m spokes.titanic.train_predict_model`. 바뀐 두 파일을 같이 커밋한다.
   - 실행 중인 서버는 모델을 처음 한 번만 불러온다. 다시 학습하면 서버를 재시작한다.
 - 피처와 전처리 (파이프라인 안에서 해서, 교차검증 때는 접기마다 학습 부분에서만 통계값을 배운다):
 
@@ -287,16 +288,16 @@
   - 상위 모델들의 평균 차이는 표준편차보다 작아서 우열을 단정할 수 없다.
   - 로지스틱 회귀는 나이에 따라 확률이 매끄럽게 변한다. 모델 파일도 2.4MB에서 4.3KB로 작다.
 - 운영:
-  - `import main`은 sklearn·pandas·joblib을 불러오지 않는다. `PredictService`가 첫 예측 요청 때 불러오므로, 실패해도 `/predict`만 실패한다(모델 파일이 없으면 503).
+  - `import main`은 sklearn·pandas·joblib을 불러오지 않는다. `PredictInteractor`가 첫 예측 요청 때 불러오므로, 실패해도 `/predict`만 실패한다(모델 파일이 없으면 503).
   - 모델은 sklearn 1.10.0으로 저장했다. 버전이 다르면 못 불러올 수 있어서 `requirements.txt`에 `scikit-learn==1.10.0`으로 고정했다. 버전을 바꾸면 모델을 다시 만든다.
   - 운영(Vercel)에서의 동작은 아직 확인하지 않았다.
 
 **테스트**
-- `titanic/test_titanic.py` 7개: 학습 서비스, 그리고 성능 비교 결과 파일(`model_scores.json`)이 등록된 전략과 맞는지.
+- `spokes/titanic/test_titanic.py` 7개: 학습 서비스, 그리고 성능 비교 결과 파일(`model_scores.json`)이 등록된 전략과 맞는지.
   - 범위는 전처리부터 후처리까지다. 사용자 요청에 따라 제출 단계는 뺐다.
   - 일부러 구현을 망가뜨린 경우 5가지(점수 범위 초과, 학습 실패 점수, 선택 전략 무시, 예측 개수 부족, 빈 전략 등록)를 모두 잡아내는 것을 확인했다.
-- `titanic/test_preprocess.py` 5개: `POST /titanic/preprocess` 전처리 적용.
-- `titanic/test_predict.py` 13개: 05 생존 예측.
+- `spokes/titanic/test_preprocess.py` 5개: `POST /titanic/preprocess` 전처리 적용.
+- `spokes/titanic/test_predict.py` 13개: 05 생존 예측.
   - 저장된 모델이 다시 학습한 결과와 같은지, 기준선보다 높은지, 과적합 기준을 지키는지 본다.
   - 예측의 방향(1등석 여성 > 3등석 남성)과 범위, 나이에 따른 매끄러움(이웃한 나이끼리 10%p 이내)을 본다.
   - 모델이 없을 때의 예외, API의 422·503을 본다.

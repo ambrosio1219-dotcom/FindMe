@@ -21,7 +21,9 @@ class AllocationService:
    - IDE 감시: 저장소 루트에서 `python .claude\hooks\naming_convention.py --watch` (켜 둔 동안만 동작, `Ctrl+C`로 끈다)
 2. **적용 범위**: `backend/` 아래 `.py` 파일 중 내용이 빈 새 파일에만 적용한다. 내용이 있는 파일은 건드리지 않는다. `saju/`는 범위 밖이다.
 3. **제외 대상**: `*_controller.py`(언더스코어), `__init__.py`, `venv`·`.venv`·`__pycache__`·`node_modules`·`.git` 폴더.
-4. **기존 빈 파일**: 규칙이 생기기 전에 만든 빈 `.py` 파일(예: `backend/titanic/submic_titanic.py`)은 채우지 않는다. 강의 진도에 맞춰 사용자가 채울 자리다. (교수님 규칙과 다른 점)
-5. **패키지 `__init__.py`**: 새 폴더에 `.py` 파일을 만들었는데 `__init__.py`가 없으면 빈 `__init__.py`를 추가한다.
+4. **기존 빈 파일**: IDE 감시(`--watch`)를 켤 때 이미 있던 빈 `.py` 파일에도 클래스 골격을 넣는다. BOM만 있는 파일도 빈 파일로 본다. Claude Code 훅은 지금처럼 방금 쓴 파일만 처리한다.
+   - 2026-12-18에는 채우지 않기로 했다가, 2026-12-21 사용자 결정으로 교수님 커밋 `b87b880`과 같게 바꿨다.
+   - 골격은 자리 표시일 뿐이다. 강의 진도에 맞춰 채울 때 필요 없으면 지우고 쓴다. 예: `backend/spokes/titanic/submit_titanic.py`(12/21 오타 `submic`에서 이름만 바꿈)는 교수님 파일처럼 `main()` 함수 스크립트가 될 자리라, 채울 때 골격 클래스 `SubmitTitanic`을 지운다.
+5. **패키지 `__init__.py`**: 새 폴더에 `.py` 파일을 만들었는데 `__init__.py`가 없으면 빈 `__init__.py`를 추가한다. 2026-12-21부터 훅이 골격을 넣을 때 그 파일의 폴더에 만든다. 단, `backend/` 폴더 자체에는 만들지 않는다. 만들면 pytest가 같은 모듈을 두 번 불러온다(교수님 훅과 다른 점).
 6. **파일명 접미사**: controller·service·model 폴더의 파일은 짧은 이름을 받아도 `_controller`·`_service`·`_model`을 붙인다. 클래스명은 접미사까지 포함한다(`model/allocation_request_model.py` → `AllocationRequestModel`).
    - 단, 교수님 저장소에 같은 역할의 파일이 이미 있으면 교수님 파일 이름을 그대로 쓴다(2026-12-18 "교수님과 최대한 동일하게"). 예: `model/allocation_request.py` → `AllocationRequest`

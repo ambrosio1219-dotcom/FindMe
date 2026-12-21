@@ -1,7 +1,7 @@
 ---
 name: findme-mvc
 description: "백엔드 모듈 MVC 구조(controller·model·service) 만들기"
-argument-hint: "<모듈 경로> 예: cctv, launcher/feature"
+argument-hint: "<모듈 경로> 예: cctv, spokes/launcher/feature"
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,8 @@ disable-model-invocation: true
 
 ```
 backend/<모듈 경로>/
+├── __init__.py                       # 빈 파일
+├── controller/__init__.py            # 빈 파일
 ├── controller/<이름>_controller.py   # 라우터와 서비스 객체만
 ├── model/__init__.py                 # 빈 파일
 ├── model/<이름>_model.py             # 빈 클래스 <Pascal>Model
@@ -28,11 +30,11 @@ backend/<모듈 경로>/
 
 1. 인자에서 `backend/` 아래 모듈 경로를 뽑는다. 아래는 모두 `cctv`로 본다.
    - `cctv`, `backend/cctv`, `backend\cctv`, `C:\dev\FindMe\backend\cctv`
-   - 중첩 경로도 된다: `launcher/feature` → 폴더 `backend/launcher/feature/`, import 경로 `launcher.feature`
+   - 중첩 경로도 된다: `spokes/launcher/feature` → 폴더 `backend/spokes/launcher/feature/`, import 경로 `spokes.launcher.feature`
 2. 이름과 클래스 이름을 정한다.
    - `<이름>` = 경로의 마지막 부분. 파일 이름에 쓴다 (`cctv_controller.py`).
    - `<Pascal>` = 이름을 PascalCase로 바꾼 것. 클래스 이름에 쓴다 (`cctv` → `CctvService`, `seoul_crime` → `SeoulCrimeService`).
-   - `<import 경로>` = 모듈 경로를 점으로 이은 것 (`launcher/feature` → `launcher.feature`).
+   - `<import 경로>` = 모듈 경로를 점으로 이은 것 (`spokes/launcher/feature` → `spokes.launcher.feature`).
 3. 인자가 없거나 경로를 알 수 없으면 아무것도 만들지 말고 모듈 이름을 묻는다.
 4. 경로의 각 부분은 영어 소문자·숫자·밑줄(snake_case)만 쓰고 영문자로 시작해야 한다.
    - 한글, 대문자, 하이픈(`-`), 공백이 있으면 만들지 말고 snake_case 이름을 제안해 묻는다. 하이픈이 든 이름은 Python에서 import할 수 없다.
@@ -41,17 +43,17 @@ backend/<모듈 경로>/
 
 ### 2. 이미 있는지 확인
 
-1. `backend/<모듈 경로>/`와 위 파일 5개가 있는지 확인한다.
+1. `backend/<모듈 경로>/`와 위 파일 7개가 있는지 확인한다.
 2. 이미 있는 파일은 덮어쓰지 않는다. 없는 파일만 만든다.
    - 빈 파일과 빈 클래스는 나중에 채울 자리다. 고치거나 지우지 않는다.
-3. 5개가 모두 있으면 아무것도 만들지 않고 "이미 있음"으로 보고한다.
+3. 7개가 모두 있으면 아무것도 만들지 않고 "이미 있음"으로 보고한다.
 
 ### 3. 파일 만들기
 
-기존 모듈(`backend/launcher/feature`)과 같은 모양으로 만든다.
+기존 모듈(`backend/spokes/launcher/feature`)과 같은 모양으로 만든다.
 
-- `controller/__init__.py`와 모듈 최상위 `__init__.py`는 만들지 않는다. 기존 모듈에도 없다.
-- `model/__init__.py`, `service/__init__.py`는 내용 없는 빈 파일로 만든다.
+- 모듈 최상위 `__init__.py`, `controller/__init__.py`, `model/__init__.py`, `service/__init__.py`는 내용 없는 빈 파일로 만든다. 2026-12-21부터 기존 모듈에도 모든 폴더에 있다.
+- 중첩 경로(`spokes/launcher/feature` 등)의 중간 폴더에 `__init__.py`가 없으면 그 폴더에도 빈 파일로 만든다. 단, `backend/` 폴더 자체에는 만들지 않는다. 만들면 pytest가 테스트를 `backend.spokes...` 이름으로 불러와 같은 모듈이 두 번 생긴다.
 - 주석은 한글로 쓰고, 첫 줄에 `[추가 <MM/DD>]`(오늘 날짜)를 붙인다.
 - 아래 템플릿의 `<이름>`, `<Pascal>`, `<import 경로>`, `<MM/DD>`를 실제 값으로 바꾼다. 그 밖의 내용은 바꾸지 않는다.
 
@@ -113,7 +115,7 @@ Set-Location backend
   - 사용자 데이터를 다루면 `Depends(current_user)`를 건다.
   - 등록하면 `docs/api-endpoints.md`의 엔드포인트 표에 줄을 추가한다.
 - **`data/` 폴더**
-  - 데이터를 커밋할지 사용자와 정한다. `.gitignore`에 든 폴더(예: `backend/launcher/feature/data/`)는 운영 서버에 없다.
+  - 데이터를 커밋할지 사용자와 정한다. `.gitignore`에 든 폴더(예: `backend/spokes/launcher/feature/data/`)는 운영 서버에 없다.
 - **머신러닝 코드**
   - `.claude/rules/machine-learning.md`를 따른다. 학습 코드를 운영 import 경로(`main.py`가 불러오는 파일)에 넣지 않는다.
 - **커밋**

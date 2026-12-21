@@ -35,6 +35,6 @@ Thumbs.db
 .claude/worktrees/
 
 # 업로드한 파일·내려받은 데이터셋 (폴더는 코드가 실행될 때 만든다)
-# backend/titanic/data는 백엔드가 시작할 때 읽어야 해서 제외하지 않는다
-backend/launcher/feature/data/
+# backend/spokes/titanic/data는 백엔드가 시작할 때 읽어야 해서 제외하지 않는다
+backend/spokes/launcher/feature/data/
 saju/data/
