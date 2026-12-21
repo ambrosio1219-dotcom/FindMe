@@ -14,7 +14,7 @@ class AllocationService:
 ## 확정된 결정 (다시 묻지 않고 그대로 적용)
 
 아래 항목은 2026-12-18 사용자가 설치를 승인한 결정이다. 같은 상황에서 다시 질문하지 않고 바로 적용한다.
-여기에 없는 질문은 이 규칙으로 자동 승인하지 않는다. 그런 질문은 `CLAUDE.md`의 "확실하지 않으면 묻는다"를 따른다.
+여기에 없는 질문은 이 규칙으로 자동 승인하지 않는다. 그런 질문은 `AGENTS.md`의 "확실하지 않으면 묻는다"를 따른다.
 
 1. **트리거**: Claude Code PostToolUse 훅과 IDE 감시 스크립트를 모두 쓴다.
    - 훅: `.claude/settings.json`의 `Write` → `.claude/hooks/naming_convention.py`

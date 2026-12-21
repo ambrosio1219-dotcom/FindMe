@@ -15,7 +15,7 @@ from launcher.mail.model.mail_model import MailRequest, MailResult
 logger = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
-MAIL_TO = "findme@paulrs.com"  # 받는 주소 (Cloudflare 이메일 라우팅이 개인 메일로 전달)
+MAIL_TO = "findme@paulrs.com"  # 받는 주소 = 사이트 메일함 ([수정 12/21] Cloudflare 이메일 라우팅이 Resend 받은편지함으로 전달)
 MAIL_FROM = "FindMe 문의 <noreply@paulrs.com>"  # 보내는 주소 (답장은 Reply-To로 가서 이 주소로는 받지 않는다)
 MAX_FILES = 3
 MAX_TOTAL_BYTES = 4 * 1024 * 1024  # 첨부 합계 4MB: Vercel 서버리스 함수의 요청 본문 한도(4.5MB)보다 작게
@@ -48,9 +48,15 @@ class MailService:
         if not api_key:
             raise MailConfigError("backend/.env에 RESEND_API_KEY가 없습니다.")
 
+        # [추가 12/21] 홈페이지 문의는 사이트 메일함(findme@)과 관리자 Gmail(ADMIN_EMAIL) 두 곳에 보낸다. 비어 있으면 findme@만
+        recipients = [MAIL_TO]
+        admin_email = os.getenv("ADMIN_EMAIL", "").strip()
+        if admin_email:
+            recipients.append(admin_email)
+
         payload = {
             "from": MAIL_FROM,
-            "to": [MAIL_TO],
+            "to": recipients,
             "reply_to": request.reply_to,
             "subject": f"[FindMe 문의] {request.reply_to}",
             "text": f"회신받을 이메일: {request.reply_to}\n\n{request.message}",

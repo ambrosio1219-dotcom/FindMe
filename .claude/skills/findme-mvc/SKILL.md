@@ -48,7 +48,7 @@ backend/<모듈 경로>/
 
 ### 3. 파일 만들기
 
-기존 모듈(`backend/cctv`, `backend/launcher/feature`)과 같은 모양으로 만든다.
+기존 모듈(`backend/launcher/feature`)과 같은 모양으로 만든다.
 
 - `controller/__init__.py`와 모듈 최상위 `__init__.py`는 만들지 않는다. 기존 모듈에도 없다.
 - `model/__init__.py`, `service/__init__.py`는 내용 없는 빈 파일로 만든다.
@@ -102,7 +102,7 @@ Set-Location backend
 
 ### 5. 요청할 때만 하는 것
 
-이 스킬은 구조만 만든다. 아래는 사용자가 요청할 때만 하고, 할 때는 `CLAUDE.md` 규칙을 따른다.
+이 스킬은 구조만 만든다. 아래는 사용자가 요청할 때만 하고, 할 때는 `AGENTS.md` 규칙을 따른다.
 
 - **엔드포인트**
   - Router는 입력 검증, 서비스 호출, 응답 반환만 한다. 데이터 가공과 필드 매핑은 Service에서 한다.
@@ -111,7 +111,7 @@ Set-Location backend
   - `from <import 경로>.controller.<이름>_controller import router as <이름>_router`를 추가하고 `app.include_router(<이름>_router)`로 등록한다.
   - 상태를 바꾸는 POST가 있으면 `app.include_router(<이름>_router, dependencies=[Depends(require_frontend)])`로 건다. `require_frontend`를 정의한 줄보다 뒤에서 등록해야 한다(`feature_router` 참고).
   - 사용자 데이터를 다루면 `Depends(current_user)`를 건다.
-  - 등록하면 `CLAUDE.md`의 엔드포인트 표에 줄을 추가한다.
+  - 등록하면 `docs/api-endpoints.md`의 엔드포인트 표에 줄을 추가한다.
 - **`data/` 폴더**
   - 데이터를 커밋할지 사용자와 정한다. `.gitignore`에 든 폴더(예: `backend/launcher/feature/data/`)는 운영 서버에 없다.
 - **머신러닝 코드**

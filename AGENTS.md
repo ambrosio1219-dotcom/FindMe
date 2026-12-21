@@ -1,1 +1,298 @@
-@CLAUDE.md
+KDT 강의를 듣는데, AI로 빅데이터 처리하는 시스템을 배우고 있어 6개월 내에 실제 동작하는 에이전트를 만들 거야 Paulrs.Rs닷컴과 사주 서비스를 런칭할 거야 에이전트 이름은 FindMe이고 PaulRs.com에서 서비스 하게 할거야
+아키텍처는 프론트 (Nextjs), 백엔드(Fastapi) AI서버(AWS)에서 제공하고 어플은 (Flutter)로 구성할 거야
+내부 구조는 클린아키텍처 + DDD 구조이고
+DB는 postgreSQL을 사용할 거야
+작업 마감은 2027년 5월 30일 까지 해서 배포할 거야
+이 기간동안은 이 지침대로 맥락을 유지해줘
+
+STEP 01 · Python·SQL·데이터분석
+
+Python 기초 문법, 함수·람다·모듈·클래스, RESTful API 설계와 FastAPI 구축 실습
+SQL: DDL·DML, 정렬·필터링·그룹화·집계, 조인
+데이터 분석 I: Numpy, Pandas, 데이터 수집과 로딩
+데이터 분석 II: 통계 기초, 전처리, 회귀·분류 분석
+
+STEP 02 · 데이터 분석 활용·심화
+
+AI Agent: LangChain Tool Calling, LangGraph(상태 그래프·분기), ReAct Agent
+RAG: MemorySaver, Adaptive RAG, Self RAG, HITL(사람이 중간에 개입하는 방식)
+Spark로 분산 저장과 병렬 검색
+사례(Case Study) 중심 빅데이터 분석 실습
+
+STEP 03 · 클라우드 기반 데이터 처리·분석·시각화
+
+클라우드 개요, 분산 저장, 배치·실시간 처리 도구
+데이터 파이프라인 구축, 회귀·예측 분석
+자연어·이미지·추천 데이터 처리와 시각화
+대시보드 리포트, Workflow·스케줄 기반 자동화
+
+STEP 04 · 기업 맞춤형 서비스 기획·설계
+
+팀 단위 빅데이터 분석 서비스 기획 프로젝트
+자료 조사와 벤치마킹, 시나리오 작성, 요구사항 도출, WBS, 프로토타입 개발
+
+STEP 05 · 클라우드 내 데이터 분석 실무
+
+요구사항에 맞춘 데이터 수집, 전처리, EDA, 검증
+파이프라인 구축, 대시보드와 리포트 작성
+
+STEP 06 · 최종 데이터 분석 프로젝트
+
+문제 정의와 계획 수립
+데이터 수집, 라벨링, 전처리, EDA
+모델 개발과 튜닝, 파이프라인 구축, 결과 평가
+
+앞으로 6개월간 내가 배워야 할 것들이야 관련된 질문하면 이 지침에 맞게 얘기해줘
+
+모든 작업 내용은 한글로 말할 것 필수
+
+## 에이전트 역할 분담
+
+이 저장소는 세 에이전트가 같은 폴더(`C:\dev\FindMe`)에서 같이 쓴다. 이 파일(`AGENTS.md`)이 세 에이전트 공통 지침의 원본이다. 같은 파일을 동시에 고쳐 서로 덮어쓰지 않도록 역할을 나눈다.
+
+| 에이전트 | 읽는 지침 | 맡는 일 | 파일 수정·커밋 |
+|---|---|---|---|
+| Claude Code (메인, 유료) | `CLAUDE.md` → 이 파일 + `docs/api-endpoints.md` + `.claude/rules/` | 설계, 구현, 테스트, 커밋, 푸시 | 한다 (유일) |
+| Antigravity | 이 파일, `GEMINI.md` | 화면 확인, 브라우저 테스트, 자료 조사 | 하지 않는다 |
+| GPT (Codex VS Code 확장) | 이 파일 | 코드 리뷰, 질문 답변 | 하지 않는다 |
+
+- Claude Code가 아닌 에이전트는 저장소의 파일을 만들거나 고치거나 지우지 않는다. git 상태를 바꾸는 명령(`add`, `commit`, `push`, `checkout`, `switch`, `reset`, `stash`, `merge` 등)도 실행하지 않는다.
+- 고칠 곳을 찾으면 파일 경로·줄 번호와 바꿀 내용을 답변으로 제안한다. 반영은 사용자가 Claude Code에게 맡긴다.
+- 개발 서버가 필요하면 이미 켜져 있는지 먼저 확인한다(프론트 5173, 백엔드 8080, 사주 8081). 켜져 있으면 새로 켜지 않고, 자기가 켠 서버만 끈다.
+- 이 파일 밖의 규칙도 따른다. Claude Code는 자동으로 읽고, 다른 에이전트는 해당 작업 전에 직접 읽는다.
+  - API 엔드포인트 목록: `docs/api-endpoints.md`
+  - 머신러닝·AI 작업: `.claude/rules/machine-learning.md`
+  - `backend/` 파일 명명: `.claude/rules/naming-convention.md`
+- 이 파일은 24,000바이트 이하로 유지한다. Antigravity는 규칙 파일을 24,000바이트까지만 읽고, Codex는 32KiB까지만 읽는다. 긴 표나 기록은 `docs/`로 빼고 여기에는 위치만 적는다.
+
+## 기술 스택 및 코드 품질 불변 규칙
+
+### 표준 기술 스택
+
+- Framework: Next.js App Router
+- Language: TypeScript
+- UI: shadcn/ui
+- CSS: Tailwind CSS
+- Global State: Zustand
+- Icon: Lucide React
+- Backend: FastAPI
+- Database / Auth: Supabase
+- Package Manager: npm
+- Linter: ESLint
+
+### 기존 코드 리팩터링
+
+- 기존 React/Vite 기반 프론트엔드를 Next.js App Router 기반으로 전환한다.
+- 표준 기술 스택과 일치하지 않는 기존 코드는 리팩터링한다.
+- 기존 UI 컴포넌트는 shadcn/ui와 Tailwind CSS 기반으로 전환한다.
+- 클라이언트 전역 상태는 Zustand로 통합한다.
+- 역할이 중복되는 기존 라이브러리는 대체 후 제거한다.
+- 기존 서비스의 기능과 비즈니스 로직은 유지한다.
+- FastAPI를 통한 Supabase 단일 게이트웨이 구조는 반드시 유지한다.
+- 본 리팩터링은 외과적 수정 원칙(아래 "2-3. 수술하듯 변경")의 승인된 예외로 적용하되, 전환에 필요한 범위만 변경한다.
+
+### 의존성 통제
+
+- 표준 기술 스택을 임의로 변경하지 않는다.
+- 기존 표준 라이브러리와 컴포넌트를 우선 재사용한다.
+- 표준 기술 스택으로 전환하는 데 필요한 의존성 설치 및 제거는 허용한다.
+- 그 외 신규 라이브러리 설치 및 버전 변경은 사용자 승인을 받는다.
+- shadcn/ui 공식 필수 의존성은 허용한다.
+- MUI, Ant Design, Chakra UI, Bootstrap, Redux, Jotai, Recoil, MobX, styled-components 등 표준 기술과 역할이 중복되는 라이브러리의 설치 및 사용을 금지한다.
+
+### 코드 품질 통제
+
+- TypeScript strict 모드를 강제한다.
+- 명시적 any 및 타입 검사 우회를 금지한다.
+- ESLint Error 0, Warning 0을 강제한다.
+- eslint-disable, @ts-ignore, @ts-nocheck 사용을 금지한다.
+- 미사용 변수 및 import를 제거한다.
+- React Hooks 규칙을 엄격하게 준수한다.
+- ESLint 검사 대상에서 소스 파일을 임의로 제외하지 않는다.
+- 오류 해결을 목적으로 검사 규칙을 완화하거나 비활성화하지 않는다.
+- 하네스 및 품질 검증 설정을 사용자 승인 없이 변경하지 않는다.
+
+### Next.js 개발 규칙
+
+- Server Component를 우선 사용한다.
+- 필요한 경우에만 Client Component를 사용한다.
+- 지역 상태는 React 기본 기능으로 관리한다.
+- 클라이언트 전역 상태는 Zustand로 관리한다.
+- 모든 업무 데이터 및 인증 요청은 FastAPI를 경유한다.
+- Next.js 내부에 FastAPI의 비즈니스 로직을 중복 구현하지 않는다.
+
+### 작업 완료 검증
+
+1. 미승인 의존성 및 금지 라이브러리 검사
+2. ESLint Error 0, Warning 0 검사
+3. TypeScript 타입 검사
+4. Production Build 검사
+5. 기존 기능 및 API 연동 회귀 검사
+
+- 모든 검증을 통과해야 작업 완료로 판단한다.
+- 검증하지 못한 항목은 사유와 함께 보고한다.
+- 설정을 수정하여 코드를 통과시키지 않는다.
+- 코드를 수정하여 설정을 통과시킨다.
+
+## 프로젝트
+
+- **FindMe**: 로그인한 사용자만 쓰는 규칙 기반 챗봇 (수도 / 행성 순서 / 화폐 질문)
+- `frontend/`: Next.js 16(App Router) + React 19 + TypeScript + Tailwind v4 + shadcn/ui(new-york-v4) + zustand → `http://127.0.0.1:5173`
+  - `app/`: 주소별 `<주소>/page.tsx`, 전체 틀 `layout.tsx`, 테마 `globals.css`, 로그인 확인·로그인 필요한 화면 막기 `app-shell.tsx`
+  - `components/`: 화면 조각(메뉴 줄, 채팅, 대시보드 등), `components/ui/`: shadcn 컴포넌트
+  - `lib/`: 백엔드 호출 `api.ts`, 여러 화면이 같이 쓰는 상태는 zustand 스토어(`user-store.ts`)
+  - 상태가 없는 화면은 서버 컴포넌트로 두고, 훅·브라우저 기능을 쓰는 파일에만 `"use client"`를 붙인다. 스타일은 Tailwind 클래스와 `globals.css` 테마 변수로만 쓴다(별도 CSS 파일·인라인 스타일 없음).
+- `backend/`: FastAPI (`main.py`) → `http://127.0.0.1:8080`
+- `saju/`: 사주 서버 FastAPI (`main.py`) → `http://127.0.0.1:8081`, 배포는 Vercel 별도 프로젝트(Root Directory `saju`) + `saju.paulrs.com`. 현재는 `GET /health`만 있음. Supabase를 직접 호출하지 않는다(Supabase 게이트웨이는 `backend/`뿐).
+- Supabase: 인증(Auth). 데이터 저장(DB)도 Supabase를 쓴다.
+
+```bash
+# backend (venv 활성화 후)
+cd backend && python -m uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+# saju (venv 활성화 후)
+cd saju && python -m uvicorn main:app --host 127.0.0.1 --port 8081 --reload
+# frontend
+cd frontend && npm run dev
+```
+
+shadcn 컴포넌트는 직접 작성하지 않고 CLI로 추가한다: `cd frontend && npx shadcn@latest add <이름>`
+
+## 1. 데이터 흐름 규칙 (최우선)
+
+```
+입력: 프론트엔드 ──▶ 백엔드(FastAPI) ──▶ Supabase
+출력: 프론트엔드 ◀── 백엔드(FastAPI) ◀── Supabase
+```
+
+**프론트엔드는 Supabase와 직접 통신하지 않는다. 입력도 출력도 반드시 백엔드를 거친다.**
+이 규칙과 충돌하는 요청을 받으면 구현하지 말고 먼저 사용자에게 알린다.
+
+### 프론트엔드 (`frontend/`)
+
+- 네트워크 요청은 `frontend/lib/api.ts`의 `api()`로만 보낸다. 다른 파일에서 `fetch`, axios 등을 직접 쓰지 않는다.
+- 요청 대상은 백엔드뿐이다. `api()`는 같은 주소의 `/api/...`로 보내고, `next.config.ts`의 rewrites가 백엔드로 넘긴다. 백엔드 주소는 서버 전용 환경 변수 `BACKEND_URL`(없으면 `http://127.0.0.1:8080`, Vercel에서는 프론트 프로젝트 환경 변수, 빌드 시점에 읽음). `*.supabase.co`를 호출하지 않는다.
+- `@supabase/supabase-js` 등 Supabase 클라이언트 패키지를 설치하거나 import하지 않는다.
+- Supabase URL·키·토큰을 코드, `frontend/.env`, `NEXT_PUBLIC_*` 환경 변수에 두지 않는다. `NEXT_PUBLIC_*` 값은 브라우저에 그대로 노출된다.
+- 토큰을 `localStorage`, `sessionStorage`, 자바스크립트 변수에 저장하지 않는다. 로그인 상태는 백엔드가 설정한 httpOnly 쿠키로만 유지한다.
+
+### 백엔드 (`backend/main.py`)
+
+- Supabase 호출은 백엔드에서만 한다. 주소와 키는 `backend/.env`의 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`에서 읽는다. 관리자 이메일은 같은 파일의 `ADMIN_EMAIL`에서 읽는다. 메일 보내기(Resend) API 키는 같은 파일의 `RESEND_API_KEY`에서 읽는다(운영은 Vercel 백엔드 프로젝트 환경 변수). 관리자 메일함(Resend 받은편지함) 읽기·쓰기 키는 같은 파일의 `RESEND_INBOX_API_KEY`(Full access, 누구나 쓰는 메일 보내기 키와 따로)에서 읽는다(운영도 같은 이름으로 Vercel 백엔드 프로젝트 환경 변수).
+- 인증 호출은 기존 `auth_request()`를 쓴다. DB 호출(`/rest/v1/...`)이 필요해지면 같은 방식의 함수를 하나 두고 그 함수로만 호출한다.
+- 사용자 데이터를 읽고 쓸 때는 로그인한 사용자의 access token(쿠키)을 `Authorization: Bearer`로 보내 Supabase RLS가 적용되게 한다. RLS를 우회하는 `service_role`(secret) 키는 쓰지 않는다.
+- 입력은 Pydantic 모델로 검증한 뒤 Supabase로 보낸다.
+- 출력은 프론트에 필요한 필드만 골라서 돌려준다. Supabase 응답 원문, 토큰, 내부 에러 메시지를 그대로 넘기지 않는다.
+  예: `/login`은 토큰을 쿠키에 담고 본문으로는 `{"email": ..., "is_admin": ...}`만 반환한다.
+- 새 엔드포인트를 만들 때:
+  - 사용자 데이터를 다루면 `Depends(current_user)`를 건다.
+  - 상태를 바꾸는 POST에는 `Depends(require_frontend)`를 건다.
+  - 관리자 전용이면 `current_user`의 이메일을 `is_admin()`으로 확인하고, 아니면 403을 낸다. 프론트에서 화면을 숨기는 것만으로 막지 않는다. 라우터째로 걸 때는 `main.py`의 `require_admin`을 쓴다.
+  - 프론트 주소가 바뀌면 `FRONTEND_ORIGINS`도 같이 고친다.
+- OAuth(Google 로그인 등)처럼 리다이렉트가 필요한 기능도 시작과 콜백을 백엔드 엔드포인트가 처리하고, 토큰은 백엔드가 쿠키로 설정한다.
+
+### 현재 엔드포인트
+
+엔드포인트 표는 `docs/api-endpoints.md`에 있다. 엔드포인트를 추가하거나 바꾸면 그 표도 고친다.
+
+### 규칙 확인
+
+프론트엔드나 백엔드의 데이터 흐름을 건드린 작업은 끝내기 전에 저장소 루트에서 실행한다.
+
+```bash
+# 1) 프론트에 Supabase 직접 접근이 없어야 함 → 출력 없음
+grep -rnE "supabase\.co|@supabase/|/auth/v1|/rest/v1|SUPABASE_|sb_publishable|sb_secret" frontend --include=*.ts --include=*.tsx --include=*.mjs --include=*.json --exclude-dir=node_modules --exclude-dir=.next --exclude=package-lock.json
+
+# 2) fetch는 api.ts에만 있어야 함 → frontend/lib/api.ts 한 줄만 출력
+grep -rn "fetch(" frontend --include=*.ts --include=*.tsx --exclude-dir=node_modules --exclude-dir=.next
+
+# 3) NEXT_PUBLIC_ 환경 변수가 없어야 함 → 출력 없음
+grep -rn "NEXT_PUBLIC_" frontend --include=*.ts --include=*.tsx --include=*.mjs --exclude-dir=node_modules --exclude-dir=.next
+```
+
+하나라도 기대와 다르면 작업을 끝내지 말고 고친다.
+
+## 데이터 매핑 및 네이밍 규칙
+
+- 영문 키 사용 강제: 프론트엔드, 백엔드, 데이터베이스 간에 전달되는 모든 API 요청 및 응답 데이터의 키는 반드시 의미가 명확한 영어로 작성한다. 한글 키를 사용하지 않는다.
+- 네이밍 컨벤션 통일: API 요청·응답 필드와 데이터베이스 컬럼은 snake_case를 사용한다. 동일한 의미의 데이터는 모든 계층에서 동일한 필드명을 사용하는 것을 원칙으로 한다.
+- Service 계층 매핑 원칙: 데이터의 필드명 변환, 필드 선별, 자료형 변환, 데이터 조합 및 비즈니스 목적의 가공은 반드시 백엔드 Service 계층에서 수행한다.
+- Router 역할 제한: Router는 요청 수신, Pydantic을 통한 입력 검증, Service 호출 및 HTTP 응답 반환만 담당한다. 비즈니스 로직과 데이터 매핑 로직을 직접 구현하지 않는다.
+- Frontend 역할 제한: 프론트엔드는 백엔드가 정의한 API 응답 구조를 그대로 사용한다. 백엔드 데이터 구조의 불일치를 해결하기 위한 임의의 필드명 변경이나 비즈니스 데이터 가공을 금지한다. 단, 화면 표시를 위한 포맷팅은 허용한다.
+- API 계약 명시: API의 요청 및 응답 구조는 Pydantic 모델과 TypeScript 타입 또는 인터페이스를 통해 명시적으로 정의한다.
+- 한글 사용 범위: 한글은 화면의 레이블, 안내 문구, 사용자 입력값 등 표현 영역에서 사용하며, API 키와 데이터베이스 컬럼명으로 사용하지 않는다.
+- 임의 매핑 금지: 기존 API 필드명을 임의로 변경하거나 중복 필드를 생성하지 않는다. 매핑 구조 변경이 필요한 경우 관련 Service, Pydantic 모델, TypeScript 타입을 일관되게 수정한다.
+- fastapi 에서 변수명은 스네이크바 를 사용해서 한다.
+
+## 2. 작업 원칙 (카파시 가이드라인)
+
+Andrej Karpathy가 지적한 LLM 코딩의 흔한 실수를 줄이기 위한 원칙이다. 속도보다 신중함을 우선한다. 아주 사소한 작업은 판단에 맡긴다.
+
+### 2-1. 코딩 전에 생각하기
+
+가정하지 않는다. 헷갈림을 숨기지 않는다. 트레이드오프를 드러낸다.
+
+- 가정을 명시한다. 확실하지 않으면 묻는다.
+- 해석이 여러 개면 조용히 하나를 고르지 말고 제시한다.
+- 더 단순한 방법이 있으면 말한다. 필요하면 반대 의견을 낸다.
+- 불분명하면 멈추고, 무엇이 헷갈리는지 말하고, 묻는다.
+
+### 2-2. 단순함 우선
+
+문제를 푸는 최소한의 코드만 쓴다. 추측해서 미리 만들지 않는다.
+
+- 요청받지 않은 기능을 넣지 않는다.
+- 한 번만 쓰는 코드를 추상화하지 않는다.
+- 요청받지 않은 "유연성"이나 "설정 가능성"을 넣지 않는다.
+- 일어날 수 없는 상황에 대한 에러 처리를 넣지 않는다.
+- 200줄로 썼는데 50줄로 가능하면 다시 쓴다.
+
+"시니어 엔지니어가 보면 과하다고 할까?" 그렇다면 줄인다.
+
+### 2-3. 수술하듯 변경
+
+필요한 곳만 건드린다. 내가 만든 흔적만 정리한다.
+
+- 주변 코드, 주석, 포맷을 "개선"하지 않는다.
+- 고장 나지 않은 것을 리팩터링하지 않는다.
+- 내 방식과 달라도 기존 스타일을 따른다.
+- 관련 없는 죽은 코드를 발견하면 알리기만 하고 지우지 않는다.
+- 내 변경 때문에 안 쓰게 된 import, 변수, 함수만 지운다.
+
+기준: 바뀐 모든 줄이 사용자의 요청으로 바로 이어져야 한다.
+
+### 2-4. 목표 기반 실행
+
+성공 기준을 정하고, 검증될 때까지 반복한다.
+
+- "검증 추가" → 잘못된 입력에 대한 테스트를 만들고 통과시킨다.
+- "버그 수정" → 버그를 재현하는 테스트를 만들고 통과시킨다.
+- "리팩터링" → 전후로 테스트가 통과하는지 확인한다.
+
+여러 단계 작업은 짧은 계획을 먼저 쓴다.
+
+```
+1. [단계] → 확인: [검증 방법]
+2. [단계] → 확인: [검증 방법]
+```
+
+## 3. 검증 방법
+
+- 프론트 타입 검사: `cd frontend && npx tsc --noEmit`
+- 프론트 빌드: `cd frontend && npm run build`
+- 프론트 린트: `cd frontend && npm run lint` (에러 0, 경고 0이어야 통과. 경고도 실패로 처리된다. 설정은 `frontend/eslint.config.mjs`)
+- 백엔드 API: `http://127.0.0.1:8080/docs` 또는 curl. `require_frontend`가 걸린 엔드포인트는 `Origin` 헤더가 필요하다.
+  ```bash
+  curl -X POST http://127.0.0.1:8080/login \
+    -H "Origin: http://127.0.0.1:5173" -H "Content-Type: application/json" \
+    -d '{"email":"x@example.com","password":"x"}'
+  # 가짜 계정이면 401이 정상, 503이면 backend/.env 문제
+  ```
+- 재시작이 필요한 변경:
+  - `package.json`, `postcss.config.mjs` → 프론트 서버 재시작
+  - `backend/.env` → 백엔드 재시작 (`--reload`는 `.py` 변경만 감지한다)
+- 확인하지 못한 것은 "확인 못 함"이라고 그대로 보고한다.
+
+## 4. 하지 말 것
+
+- `.env` 파일을 커밋하거나 그 값을 출력하지 않는다.
+- 커밋과 푸시는 사용자가 요청할 때만 한다.

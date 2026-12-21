@@ -2,7 +2,7 @@
 
 피처 작업 모듈(`backend/launcher/feature/`)과 그 화면(`/titanic/features/upload`)에서 작업할 때 적용한다.
 
-- 충돌하면 `CLAUDE.md`가 우선한다.
+- 충돌하면 `AGENTS.md`가 우선한다.
 - 전처리, 피처, 데이터 누수, 평가 원칙은 `.claude/rules/machine-learning.md`를 따른다. 이 문서에는 이 모듈에서 추가로 지킬 것과 결정 기록만 둔다.
 - 타이타닉에서 정한 피처, 결측 규칙, 인코딩을 이 모듈에 그대로 옮기지 않는다(machine-learning.md 12절).
 
@@ -68,7 +68,7 @@
 - 원본 열 이름이 한글이다(`기관명`, `소계`, `2013년도 이전` 등). API 응답 키로 쓰지 않는다.
 - 영어 snake_case 키로 바꾸는 매핑은 Service에서 하고, 정한 이름을 3절의 매핑 표에 기록한다.
 - 응답 모델은 `model/feature_model.py`의 Pydantic 모델과 프론트 TypeScript 타입을 같은 필드명으로 둔다(`UploadResult`처럼).
-- 엔드포인트를 추가하거나 바꾸면 `CLAUDE.md`의 엔드포인트 표를 고친다.
+- 엔드포인트를 추가하거나 바꾸면 `docs/api-endpoints.md`의 엔드포인트 표를 고친다.
 
 ### 두 파일을 합칠 때
 

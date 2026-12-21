@@ -35,6 +35,7 @@ def resend(monkeypatch):
         return httpx.Response(state["status"], json={"message": "The paulrs.com domain is not verified."})
 
     monkeypatch.setenv("RESEND_API_KEY", "test-key")
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")  # [추가 12/21] 문의 사본을 받는 관리자 Gmail 자리
     monkeypatch.setattr(
         mail_service.httpx, "AsyncClient",
         lambda **kwargs: REAL_ASYNC_CLIENT(transport=httpx.MockTransport(handler), **kwargs),
@@ -57,11 +58,19 @@ def test_send_text_only(client, resend):
     assert response.json() == {"sent": True}
     payload = sent_payload(resend)
     assert payload["from"] == MAIL_FROM
-    assert payload["to"] == [MAIL_TO]
+    assert payload["to"] == [MAIL_TO, "admin@example.com"]  # [수정 12/21] 사이트 메일함 + 관리자 Gmail
     assert payload["reply_to"] == "user@example.com"
     assert "user@example.com" in payload["subject"]
     assert FORM["message"] in payload["text"]
     assert "attachments" not in payload
+
+
+# [추가 12/21] ADMIN_EMAIL이 비어 있으면 사이트 메일함(findme@)에만 보낸다
+def test_send_without_admin_email(client, resend, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAIL", " ")
+    response = client.post("/send-email", headers=ORIGIN, data=FORM)
+    assert response.status_code == 200
+    assert sent_payload(resend)["to"] == [MAIL_TO]
 
 
 # 첨부 파일은 이름과 Base64 내용으로 바뀌어 간다 (한글 이름·HWP 포함)
