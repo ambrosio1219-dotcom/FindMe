@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlarmClock,
   ArrowLeft,
@@ -9,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   Coffee,
+  Drama,
   Mail,
   MoreVertical,
   Palette,
@@ -29,6 +33,8 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   MAIL_MANAGER,
+  PERSONA_MANAGER,
+  PERSONA_PATH,
   ROOMS,
   SCHEDULE,
   type Agent,
@@ -42,7 +48,8 @@ import {
 // [추가 12/18] 관리자 첫 화면 = 멀티 에이전트 사무실 (app/admin/page.tsx). 사용자가 보낸 샘플 그림 배치를 따름
 // 왼쪽 아이콘 줄 · 채팅방 목록 / 가운데 사무실 장면 / 오른쪽 상세·결과물·대화 탭
 // 데이터는 가짜 샘플(components/agent-office-sample.ts). 방 선택과 오른쪽 탭만 동작하고, 승인·입력·팀 관리는 준비 중(비활성)
-// 캐릭터는 아직 없어서 에이전트마다 카드만 둠. 카드의 점선 원 자리에 나중에 캐릭터를 넣음
+// [수정 12/21] 사무실 장면은 3D(components/office-3d.tsx): 캐릭터가 상태별로 움직이고, 이름표는 캐릭터 머리 위에 붙음
+// [추가 12/21] 페르소나 관리자(Miro) 캐릭터나 이름표를 누르면 페르소나 관리 페이지(/admin/persona)로 감
 // [추가 12/18] 메일함: 왼쪽 아이콘 줄(큰 화면)이나 채팅방 목록의 메일함 카드를 누르면 사무실 자리에 메일함(components/mail-inbox.tsx)이 나옴
 
 type View = "office" | "mail";
@@ -63,8 +70,14 @@ const AGENT_COLORS: Record<string, string> = {
   Lumi: "border-rose-300 bg-rose-50 text-rose-700",
 };
 const ROOM_ICON_COLORS = ["text-orange-500", "text-sky-500", "text-emerald-600", "text-violet-500", "text-amber-500"];
-// 사무실 장면에서 에이전트 카드 자리 (장면 기준 위치, 앞에서부터 1·2·3번 에이전트)
-const SEATS = ["left-[30%] top-[52%]", "left-[54%] top-[70%]", "left-[77%] top-[54%]"];
+
+// [추가 12/21] 3D 장면은 three.js가 브라우저(WebGL)에서만 돌아서 서버 렌더링 없이 불러옴 (관리자 사무실을 열 때만 내려받음)
+const Office3D = dynamic(() => import("@/components/office-3d").then((module) => module.Office3D), {
+  ssr: false,
+  loading: () => (
+    <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">사무실을 불러오는 중…</p>
+  ),
+});
 
 const AGENT_TOTAL = new Set(ROOMS.flatMap((room) => room.agents.map((agent) => agent.name))).size;
 const MAIL_MANAGER_AGENT = ROOMS.flatMap((room) => room.agents).find((agent) => agent.name === MAIL_MANAGER);
@@ -88,7 +101,7 @@ export function AgentOffice() {
         <IconRail view={view} onChange={setView} />
         {view === "mail" ? (
           <MailInbox
-            manager={MAIL_MANAGER_AGENT && <ManagerChip agent={MAIL_MANAGER_AGENT} />}
+            manager={MAIL_MANAGER_AGENT && <ManagerChip agent={MAIL_MANAGER_AGENT} title="메일 관리자" />}
             onBack={() => setView("office")}
             className="lg:col-span-2 xl:col-span-3"
           />
@@ -238,6 +251,7 @@ function InfoCard({ icon, title, children }: { icon: React.ReactNode; title: str
 }
 
 function OfficeScene({ room }: { room: Room }) {
+  const router = useRouter();
   const leader = room.agents[0];
 
   return (
@@ -260,13 +274,14 @@ function OfficeScene({ room }: { room: Room }) {
 
       {/* 사무실 장면: 좁은 화면에서는 가로로 밀어서 봄 */}
       <div className="min-h-0 flex-1 overflow-x-auto">
-        <div className="relative h-full min-h-[440px] min-w-[600px]">
-          <OfficeFloor />
-          {room.agents.slice(0, SEATS.length).map((agent, index) => (
-            <AgentCard key={agent.name} agent={agent} number={index + 1} seat={SEATS[index]} />
-          ))}
+        <div className="relative isolate h-full min-h-[440px] min-w-[600px]">
+          <Office3D
+            agents={room.agents}
+            renderLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} />}
+            clickActionOf={(agent) => (agent.name === PERSONA_MANAGER ? () => router.push(PERSONA_PATH) : undefined)}
+          />
           {room.approval && (
-            <div className="absolute top-0 left-1/2 w-80 -translate-x-1/2 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
+            <div className="absolute top-0 left-1/2 z-20 w-80 -translate-x-1/2 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
               <ApprovalHeader approval={room.approval} />
               <p className="mt-2 text-sm">{room.approval.message}</p>
               <ApprovalActions />
@@ -309,70 +324,48 @@ function OfficeScene({ room }: { room: Room }) {
   );
 }
 
-// 위에서 비스듬히 내려다본 사무실 바닥과 가구 (그림이라 화면 읽기 프로그램에는 숨김)
-function OfficeFloor() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[16%] bottom-0 flex items-center justify-center">
-      <div className="relative aspect-square w-[min(58%,26rem)] rounded-[2rem] border border-r-[14px] border-b-[14px] border-r-muted-foreground/15 border-b-muted-foreground/25 bg-background shadow-2xl [transform:rotateX(58deg)_rotateZ(45deg)]">
-        {/* 화이트보드 */}
-        <div className="absolute top-[6%] left-[8%] h-[3%] w-[40%] rounded-full bg-muted-foreground/30" />
-        {/* 둥근 회의 테이블 */}
-        <div className="absolute top-[22%] left-[10%] size-[24%] rounded-full border bg-muted" />
-        {/* 가운데 책상 네 개 */}
-        <div className="absolute top-[20%] left-[44%] grid h-[28%] w-[36%] grid-cols-2 gap-[6%]">
-          <div className="rounded-md border bg-muted" />
-          <div className="rounded-md border bg-muted" />
-          <div className="rounded-md border bg-muted" />
-          <div className="rounded-md border bg-muted" />
-        </div>
-        {/* 오른쪽 책상 */}
-        <div className="absolute top-[58%] right-[8%] h-[16%] w-[18%] rounded-md border bg-muted" />
-        {/* 소파 */}
-        <div className="absolute bottom-[8%] left-[30%] h-[12%] w-[34%] rounded-xl border bg-muted" />
-        {/* 화분 */}
-        <div className="absolute top-[6%] right-[8%] size-[10%] rounded-full border border-green-300 bg-green-200" />
-        <div className="absolute bottom-[34%] left-[6%] size-[9%] rounded-full border border-green-300 bg-green-200" />
-        <div className="absolute right-[10%] bottom-[8%] size-[9%] rounded-full border border-green-300 bg-green-200" />
-      </div>
-    </div>
+// [수정 12/21] 3D 캐릭터 머리 위에 붙는 이름표 (예전 점선 원 카드 대신)
+function AgentLabel({ agent, number }: { agent: Agent; number: number }) {
+  const persona = agent.name === PERSONA_MANAGER;
+  const className = cn(
+    "flex flex-col items-center rounded-xl border bg-background/95 px-2 py-1 text-[11px] leading-tight whitespace-nowrap shadow-sm",
+    agent.status === "waiting" && "border-amber-400 ring-2 ring-amber-400/30",
+    persona && "pointer-events-auto transition-colors hover:bg-muted",
   );
-}
-
-function AgentCard({ agent, number, seat }: { agent: Agent; number: number; seat: string }) {
-  return (
-    <div
-      className={cn(
-        "absolute flex w-28 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border bg-background/95 p-2 shadow-md",
-        seat,
-        agent.status === "waiting" && "border-amber-400 ring-2 ring-amber-400/30",
-      )}
-    >
-      {/* 캐릭터 자리 (캐릭터는 나중에 추가) */}
-      <span
-        aria-hidden="true"
-        className={cn("flex size-14 items-center justify-center rounded-full border-2 border-dashed text-xl font-bold", colorOf(agent.name))}
-      >
-        {agent.name.charAt(0)}
+  const content = (
+    <>
+      <span className="flex items-center gap-1 font-semibold">
+        {agent.name}
+        <span className="font-normal text-muted-foreground">에이전트 {number}</span>
+        {agent.name === MAIL_MANAGER && (
+          <>
+            <Mail className="size-3 text-link" aria-hidden="true" />
+            <span className="sr-only">메일 관리자</span>
+          </>
+        )}
+        {persona && <Drama className="size-3 text-link" aria-hidden="true" />}
       </span>
-      <p className="text-xs font-semibold">
-        {agent.name} <span className="font-normal text-muted-foreground">에이전트 {number}</span>
-      </p>
-      {agent.name === MAIL_MANAGER && (
-        <Badge variant="outline" className="gap-1 px-1.5 text-[10px] text-link">
-          <Mail className="size-3" aria-hidden="true" />
-          메일 관리자
-        </Badge>
-      )}
-      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+      <span className="flex items-center gap-1 text-muted-foreground">
         <span aria-hidden="true" className={cn("size-1.5 rounded-full", STATUS_DOT[agent.status])} />
         {STATUS_LABEL[agent.status]}
-      </p>
-    </div>
+      </span>
+      {persona && <span className="text-link">페르소나 관리 →</span>}
+    </>
+  );
+
+  // [추가 12/21] 페르소나 관리자 이름표는 페르소나 관리 페이지로 가는 링크 (키보드로도 갈 수 있게. 3D 캐릭터 누르기와 같은 곳)
+  return persona ? (
+    <Link href={PERSONA_PATH} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }
 
-// 메일함 머리에 보이는 메일 관리자 (사무실 카드와 같은 색 원, 캐릭터는 나중에)
-function ManagerChip({ agent }: { agent: Agent }) {
+// 메일함 머리에 보이는 메일 관리자 ([수정 12/21] 사무실 3D 캐릭터와 같은 색 계열 원)
+// [수정 12/21] 페르소나 관리 페이지도 같이 써서 내보내고, 맡은 일(title)을 받음
+export function ManagerChip({ agent, title }: { agent: Agent; title: string }) {
   return (
     <span className="flex items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs">
       <span
@@ -382,7 +375,7 @@ function ManagerChip({ agent }: { agent: Agent }) {
         {agent.name.charAt(0)}
       </span>
       <span>
-        메일 관리자 <span className="font-semibold">{agent.name}</span>
+        {title} <span className="font-semibold">{agent.name}</span>
       </span>
     </span>
   );

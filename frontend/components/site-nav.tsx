@@ -39,7 +39,15 @@ function ThemeToggle() {
 const MENU = [
   { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }] },
   { group: "데이터", items: [{ path: "/titanic", label: "🚢 타이타닉 데이터" }, { path: "/seoul-cctv", label: "📹 서울 CCTV" }] },
-  { group: "관리자", adminOnly: true, items: [{ path: "/admin", label: "관리자" }] },
+  // [수정 12/21] 페르소나 관리 페이지 추가 (관리자 사무실의 페르소나 관리자 캐릭터로도 들어감)
+  {
+    group: "관리자",
+    adminOnly: true,
+    items: [
+      { path: "/admin", label: "관리자" },
+      { path: "/admin/persona", label: "페르소나 관리" },
+    ],
+  },
 ];
 
 // [추가 12/14] 메뉴 줄 오른쪽 ⋮⋮⋮ 런처(구글 앱 런처 모양) 안의 바로가기 타일. 로그인 타일은 로그인 상태에 따라 아래에서 따로 그림

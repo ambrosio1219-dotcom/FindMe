@@ -48,7 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // 로그인이 필요한 화면에 로그아웃 상태로 오면 그 주소에서 로그인 화면을 보여줌
-  const needLogin = !user && (path === "/ai" || path === "/admin");
+  // [수정 12/21] /admin 아래 주소(/admin/persona 등)도 막음
+  const needLogin = !user && (path === "/ai" || path === "/admin" || path.startsWith("/admin/"));
   let content: ReactNode = children;
   if (needLogin) content = <LoginScreen />;
   if (user && path === "/login") content = null; // 위 useEffect가 첫 화면으로 옮기는 중
