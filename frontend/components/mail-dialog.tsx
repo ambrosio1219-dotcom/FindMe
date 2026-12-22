@@ -21,9 +21,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 // [추가 12/18] "메일 보내기" 창: 푸터 아이콘 줄 마지막 메일 아이콘(components/social-links.tsx)을 누르면 열림 (LangTailor 사이트의 메일 보내기 창을 따름)
 // 보내기는 백엔드 POST /send-email(main.py, Resend)이 findme@paulrs.com으로 보냄. 답장은 사용자가 적은 이메일로 감(Reply-To)
-// 첨부 제한(최대 3개·합계 4MB·이미지/PDF/TXT/DOC/HWP)은 백엔드(launcher/mail/service/mail_service.py)도 같은 기준으로 다시 검사함
+// 첨부 제한(최대 3개·합계 4MB·이미지/PDF/TXT/DOC/HWP)은 백엔드(backend/spokes/guest/mail/use_cases/interactors/mail_interactor.py)도 같은 기준으로 다시 검사함
 
-// POST /send-email 응답 (backend/launcher/mail/model/mail_model.py의 MailResult와 필드명 일치)
+// POST /send-email 응답 (backend/spokes/guest/mail/use_cases/dtos/mail_dto.py의 MailResult와 필드명 일치)
 type MailResult = { sent: boolean };
 
 const MAIL_ADDRESS = "findme@paulrs.com";

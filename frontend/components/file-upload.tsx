@@ -11,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 // [추가 12/14] 파일 업로드 화면 (메뉴 줄 ⋮⋮⋮ 런처의 "피처 작업" 타일로 들어오는 /titanic/features/upload 화면)
 // CSV·XLS·XLSX 파일을 고르고(눌러서 선택 또는 끌어다 놓기) "업로드"를 누르면 lib/api.ts를 거쳐 백엔드 POST /feature/upload로 보냄
-// → 백엔드가 backend/launcher/feature/data 에 저장
-// 백엔드 응답 모양 (backend/launcher/feature/model/feature_model.py의 UploadResult·FilePreview와 같은 모양)
+// → 백엔드가 backend/spokes/launcher/feature/data 에 저장
+// 백엔드 응답 모양 (backend/spokes/launcher/feature/adapter/inbound/api/v1/schema/feature_schema.py의 UploadResult·FilePreview와 같은 모양)
 // [추가 12/16] preview = 저장한 파일 내용 미리보기 (열 이름 A, B, C …, 행은 파일의 1행부터 최대 100행, 빈 칸은 null)
 type FilePreview = {
   sheet_name: string | null;
@@ -34,7 +34,7 @@ type UploadResult = {
   seoul_error: string | null;
 };
 const SEOUL_LABELS: Record<SeoulDataset["dataset"], string> = { cctv: "CCTV", crime: "범죄", population: "인구" };
-// [추가 12/17] GET /feature/files 응답 항목 (backend/launcher/feature/model/feature_model.py의 StoredFile과 같은 모양)
+// [추가 12/17] GET /feature/files 응답 항목 (backend/spokes/launcher/feature/adapter/inbound/api/v1/schema/feature_schema.py의 StoredFile과 같은 모양)
 // uploaded_at = 마지막으로 저장된 시각 (ISO 문자열, UTC)
 type StoredFile = { filename: string; size: number; uploaded_at: string };
 
@@ -158,7 +158,7 @@ export function FileUpload() {
   );
 }
 
-// [추가 12/17] 업로드된 파일 목록: 지금 backend/launcher/feature/data 에 저장돼 있는 파일 (최근에 저장한 것부터)
+// [추가 12/17] 업로드된 파일 목록: 지금 backend/spokes/launcher/feature/data 에 저장돼 있는 파일 (최근에 저장한 것부터)
 // 파일 이름이 길어도 다 보이게 줄바꿈 (shadcn TableCell 기본값 whitespace-nowrap을 풀어 줌)
 function StoredFileList({ files, error }: { files: StoredFile[] | null; error: string }) {
   let content: ReactNode;

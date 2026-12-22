@@ -29,7 +29,7 @@ import { api } from "@/lib/api";
 // [수정 12/21] 샘플 데이터 대신 백엔드 /personas(Supabase personas 표, 관리자만)에 저장한다
 // 저장하지 않은 내용이 있을 때 다른 페르소나·새 페르소나를 누르면 확인 창을 띄운다
 
-// 응답·요청 모양: backend/launcher/persona/model/persona_model.py와 필드명 같음
+// 응답·요청 모양: backend/spokes/guest/persona/use_cases/dtos/persona_dto.py와 필드명 같음
 type PersonaService = "saju" | "tarot" | "compatibility";
 type Persona = {
   id: string;

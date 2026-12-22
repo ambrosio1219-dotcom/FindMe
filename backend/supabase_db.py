@@ -1,5 +1,5 @@
 # [추가 12/21] Supabase 데이터베이스 호출(REST /rest/v1/...) = 백엔드의 DB 호출은 이 함수로만 한다 (AGENTS.md 1. 데이터 흐름 규칙)
-# 인증 호출 auth_request()(launcher/login/service/login_service.py)와 같은 방식. 로그인한 사용자의 access token을 Authorization: Bearer로 보내 Supabase 접근 규칙(RLS)이 적용되게 한다
+# 인증 호출 auth_request()(launcher/login/adapter/outbound/gateway/supabase_auth_gateway.py)와 같은 방식. 로그인한 사용자의 access token을 Authorization: Bearer로 보내 Supabase 접근 규칙(RLS)이 적용되게 한다
 # RLS를 우회하는 service_role(secret) 키는 쓰지 않는다. main.py에 두면 launcher 모듈이 main을 다시 불러와 순환 import가 되어 따로 뺐다
 import os
 

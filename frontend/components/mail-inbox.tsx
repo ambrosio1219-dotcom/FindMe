@@ -14,9 +14,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 // [추가 12/18] 관리자 메일함: 사무실(components/agent-office.tsx)의 메일함 아이콘을 누르면 나옴
 // findme@paulrs.com 받은편지함을 읽고(목록·대화) 답장·새 메일만 쓴다. 지우기·보관·라벨은 두지 않음(구글 메일보다 단순하게)
-// 데이터는 백엔드 /inbox/...(backend/launcher/inbox, 관리자만)만 거친다. 본문은 백엔드가 글자로 바꿔 줘서 HTML을 그리지 않는다
+// 데이터는 백엔드 /inbox/...(backend/spokes/launcher/inbox, 관리자만)만 거친다. 본문은 백엔드가 글자로 바꿔 줘서 HTML을 그리지 않는다
 
-// 아래 타입은 backend/launcher/inbox/model/inbox_model.py와 필드명 일치
+// 아래 타입은 backend/spokes/launcher/inbox/use_cases/dtos/inbox_dto.py와 필드명 일치
 type InboxThread = {
   id: string;
   subject: string | null;

@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from spokes.launcher.login.controller.login_controller import COOKIE, GOOGLE_VERIFIER
-from spokes.launcher.login.service import login_service as login_service_module  # 가짜 Supabase(auth_request)를 끼우는 곳
+from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import COOKIE, GOOGLE_VERIFIER
+from spokes.launcher.login.adapter.outbound.gateway import supabase_auth_gateway  # 가짜 Supabase(auth_request)를 끼우는 곳
 
 ORIGIN = "http://127.0.0.1:5173"
 
@@ -38,7 +38,7 @@ def fake_supabase(monkeypatch, ok: bool) -> list:
         asked.append((method, path, body))
         return FakeResult(ok, {"access_token": "access-from-google", "expires_in": 3600} if ok else {})
 
-    monkeypatch.setattr(login_service_module, "auth_request", auth_request)
+    monkeypatch.setattr(supabase_auth_gateway, "auth_request", auth_request)
     return asked
 
 
@@ -103,7 +103,7 @@ def fake_auth(monkeypatch, ok: bool, reply: dict, status_code: int | None = None
         asked.append((method, path, token, body))
         return FakeResult(ok, reply, status_code)
 
-    monkeypatch.setattr(login_service_module, "auth_request", auth_request)
+    monkeypatch.setattr(supabase_auth_gateway, "auth_request", auth_request)
     return asked
 
 

@@ -50,7 +50,7 @@ backend/<모듈 경로>/
 
 ### 3. 파일 만들기
 
-기존 모듈(`backend/spokes/launcher/feature`)과 같은 모양으로 만든다.
+아래 템플릿 모양으로 만든다. 2026-12-22에 기존 모듈을 모두 클린 구조로 바꿔서, 참고할 MVC 모듈은 저장소에 없다.
 
 - 모듈 최상위 `__init__.py`, `controller/__init__.py`, `model/__init__.py`, `service/__init__.py`는 내용 없는 빈 파일로 만든다. 2026-12-21부터 기존 모듈에도 모든 폴더에 있다.
 - 중첩 경로(`spokes/launcher/feature` 등)의 중간 폴더에 `__init__.py`가 없으면 그 폴더에도 빈 파일로 만든다. 단, `backend/` 폴더 자체에는 만들지 않는다. 만들면 pytest가 테스트를 `backend.spokes...` 이름으로 불러와 같은 모듈이 두 번 생긴다.

@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 // [추가 12/21] 사주 페이지(app/saju/page.tsx)에 보여 줄 공개 페르소나 (관리자가 페르소나 관리에서 "손님에게 공개"로 둔 사주 페르소나)
 // 백엔드 GET /personas/public?service=saju (로그인 불필요). 불러오는 중·실패·0개면 아무것도 보이지 않는다 (사주 입력은 그대로 쓸 수 있게)
 
-// 응답 모양: backend/launcher/persona/model/persona_model.py의 PublicPersona와 필드명 같음
+// 응답 모양: backend/spokes/guest/persona/use_cases/dtos/persona_dto.py의 PublicPersona와 필드명 같음
 type PublicPersona = { id: string; name: string; tone: string; introduction: string };
 type PublicPersonaList = { personas: PublicPersona[] };
 

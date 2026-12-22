@@ -10,23 +10,25 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
-from spokes.launcher.feature.controller.feature_controller import router as feature_router
-from spokes.launcher.feature.controller.feature_controller import read_router as feature_read_router
-from spokes.seoul.adapter.inbound.controller.indicator_controller import router as seoul_indicator_router
-from spokes.seoul.adapter.inbound.controller.map_controller import router as seoul_map_router
-from spokes.seoul.adapter.inbound.controller.seoul_controller import router as seoul_router
-from spokes.launcher.mail.model.mail_model import MailRequest, MailResult
-from spokes.launcher.mail.service.mail_service import AttachmentError, MailConfigError, MailSendError, MailService
-from spokes.launcher.inbox.controller.inbox_controller import router as inbox_router
-from spokes.launcher.inbox.controller.inbox_controller import read_router as inbox_read_router
-from spokes.launcher.persona.controller.persona_controller import router as persona_router
-from spokes.launcher.persona.controller.persona_controller import read_router as persona_read_router
-from spokes.launcher.persona.controller.persona_controller import public_router as persona_public_router
+from spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+from spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router
+from spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import read_router as feature_read_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.indicator_router import router as seoul_indicator_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.map_router import router as seoul_map_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
+from spokes.guest.mail.adapter.inbound.api.v1.router.mail_router import service as mail_service
+from spokes.guest.mail.use_cases.dtos.mail_dto import MailRequest, MailResult
+from spokes.guest.mail.use_cases.ports.input_port import AttachmentError
+from spokes.guest.mail.use_cases.ports.output_port import MailConfigError, MailSendError
+from spokes.launcher.inbox.adapter.inbound.api.v1.router.inbox_router import router as inbox_router
+from spokes.launcher.inbox.adapter.inbound.api.v1.router.inbox_router import read_router as inbox_read_router
+from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import router as persona_router
+from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import read_router as persona_read_router
+from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import public_router as persona_public_router
 # [수정 12/21] 로그인·로그아웃·로그인 확인·구글 로그인은 launcher/login으로 옮김. current_user·require_admin은 다른 라우터에도 걸어서 불러온다
-from spokes.launcher.login.controller.login_controller import router as login_router
-from spokes.launcher.login.controller.login_controller import read_router as login_read_router
-from spokes.launcher.login.controller.login_controller import current_user, require_admin
+from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import router as login_router
+from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import read_router as login_read_router
+from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import current_user, require_admin
 from frontend_origins import FRONTEND_ORIGINS  # [수정 12/21] 프론트 주소 허용 목록은 frontend_origins.py로 옮김
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -102,7 +104,7 @@ def require_frontend(request: Request):
         raise HTTPException(403, "허용되지 않은 요청입니다.")
 
 
-# [추가 12/14] 피처 작업 파일 업로드 /feature/... (launcher/feature/controller/feature_controller.py)
+# [추가 12/14] 피처 작업 파일 업로드 /feature/... (launcher/feature/adapter/inbound/api/v1/router/feature_router.py)
 # 파일을 저장하는 POST가 있어서 require_frontend를 건다 (위에서 정의한 뒤에 걸어야 해서 여기서 연결)
 app.include_router(feature_router, dependencies=[Depends(require_frontend)])
 # [추가 12/17] 피처 작업 조회 GET /feature/files: 상태를 바꾸지 않고, 브라우저는 같은 주소 GET에 Origin을 붙이지 않아서 require_frontend 없이 연결
@@ -115,11 +117,11 @@ app.include_router(seoul_map_router)
 app.include_router(seoul_router)
 
 
-# [추가 12/18] 관리자 메일함 /inbox/... (launcher/inbox/controller/inbox_controller.py): 관리자만 쓴다
+# [추가 12/18] 관리자 메일함 /inbox/... (launcher/inbox/adapter/inbound/api/v1/router/inbox_router.py): 관리자만 쓴다
 # 조회 GET은 require_admin만, 상태를 바꾸는 POST(읽음 표시·답장·새 메일)는 require_frontend도 건다
 app.include_router(inbox_read_router, dependencies=[Depends(require_admin)])
 app.include_router(inbox_router, dependencies=[Depends(require_frontend), Depends(require_admin)])
-# [추가 12/21] 페르소나 관리 /personas (launcher/persona/controller/persona_controller.py): 관리자만. Supabase personas 표를 관리자 토큰으로 읽고 쓴다
+# [추가 12/21] 페르소나 관리 /personas (guest/persona/adapter/inbound/api/v1/router/persona_router.py): 관리자만. Supabase personas 표를 관리자 토큰으로 읽고 쓴다
 # 조회 GET은 require_admin만, 추가·수정 POST는 require_frontend도 건다
 app.include_router(persona_read_router, dependencies=[Depends(require_admin)])
 app.include_router(persona_router, dependencies=[Depends(require_frontend), Depends(require_admin)])
@@ -127,7 +129,7 @@ app.include_router(persona_router, dependencies=[Depends(require_frontend), Depe
 app.include_router(persona_public_router)
 
 
-# [수정 12/21] 로그인 /login·/logout(POST, require_frontend)과 /me·/auth/google·/auth/callback(GET): launcher/login/controller/login_controller.py
+# [수정 12/21] 로그인 /login·/logout(POST, require_frontend)과 /me·/auth/google·/auth/callback(GET): launcher/login/adapter/inbound/api/v1/router/login_router.py
 app.include_router(login_router, dependencies=[Depends(require_frontend)])
 app.include_router(login_read_router)
 
@@ -159,11 +161,10 @@ def chat(data: Question):
 # [수정 12/18] 메일 보내기 POST /send-email: 교수님 프롬프트대로 main.py에 둠 (원래 POST /mail, launcher/mail/controller/mail_controller.py)
 # 화면: 푸터 아이콘 줄 마지막 메일 아이콘 → frontend/components/mail-dialog.tsx "메일 보내기" 창
 # 로그인 없이 누구나 보낼 수 있어서 require_frontend로 우리 화면에서 온 요청만 받는다
-# 글(reply_to·message)은 MailRequest로 검증하고(형식이 틀리면 422), 첨부 검사·발송(Resend)은 MailService(launcher/mail/service/mail_service.py)에 맡긴다
-# [사용자 주석 해제 12/18] resend 라이브러리 API 키. 지금 발송은 MailService가 httpx로 같은 RESEND_API_KEY를 읽어 하므로, 이 줄은 아직 발송에 쓰이지 않는다
+# 글(reply_to·message)은 MailRequest로 검증하고(형식이 틀리면 422), 첨부 검사·발송(Resend)은 MailInteractor(guest/mail/use_cases/interactors/mail_interactor.py)에 맡긴다
+# [사용자 주석 해제 12/18] resend 라이브러리 API 키. 지금 발송은 guest/mail의 ResendMailGateway가 httpx로 같은 RESEND_API_KEY를 읽어 하므로, 이 줄은 아직 발송에 쓰이지 않는다
 resend.api_key = os.getenv("RESEND_API_KEY")
 logger = logging.getLogger(__name__)
-mail_service = MailService()
 
 
 @app.post("/send-email", response_model=MailResult, dependencies=[Depends(require_frontend)])

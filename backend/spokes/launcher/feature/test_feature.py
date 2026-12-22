@@ -6,18 +6,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from spokes.launcher.feature.service import feature_service
-from spokes.launcher.feature.service.feature_service import PREVIEW_ERROR, PREVIEW_ROWS, column_letter
-from spokes.seoul.app.service import dataset_service
+from spokes.launcher.feature.adapter.inbound.api.v1.router import feature_router
+from spokes.launcher.feature.adapter.outbound.repositories import feature_repository
+from spokes.launcher.feature.domain.services.preview_service import PREVIEW_ROWS, column_letter
+from spokes.launcher.feature.use_cases.interactors.feature_interactor import PREVIEW_ERROR
 
 ORIGIN = {"Origin": "http://127.0.0.1:5173"}  # 피처 라우터에는 require_frontend가 걸려 있다
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(feature_service, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(feature_repository, "DATA_DIR", tmp_path)
     # [추가 12/17] 업로드는 서울 CCTV 자료면 seoul/data에도 저장한다. 실제 폴더 대신 임시 폴더로
-    monkeypatch.setattr(dataset_service, "DATA_DIR", tmp_path / "seoul")
+    monkeypatch.setattr(feature_router.service.dataset_service.repository, "data_dir", tmp_path / "seoul")
     return TestClient(main.app)
 
 
@@ -74,7 +75,7 @@ def test_list_files(client, tmp_path):
 
 
 def test_list_files_without_folder(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(feature_service, "DATA_DIR", tmp_path / "missing")
+    monkeypatch.setattr(feature_repository, "DATA_DIR", tmp_path / "missing")
     response = client.get("/feature/files")
     assert response.status_code == 200
     assert response.json() == []

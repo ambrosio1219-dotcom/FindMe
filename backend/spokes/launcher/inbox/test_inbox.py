@@ -7,8 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from spokes.launcher.inbox.service import inbox_service
-from spokes.launcher.inbox.service.inbox_service import INBOX_ADDRESS, html_to_text
+from spokes.launcher.inbox.adapter.outbound.gateway import resend_inbox_gateway
+from spokes.launcher.inbox.domain.constants.inbox_address import INBOX_ADDRESS
+from spokes.launcher.inbox.domain.services.thread_service import html_to_text
 
 ORIGIN = {"Origin": "http://127.0.0.1:5173"}  # POST 라우터에는 require_frontend가 걸려 있다
 ADMIN = "admin@example.com"
@@ -67,7 +68,7 @@ def resend(monkeypatch):
 
     monkeypatch.setenv("RESEND_INBOX_API_KEY", "test-inbox-key")
     monkeypatch.setattr(
-        inbox_service.httpx, "AsyncClient",
+        resend_inbox_gateway.httpx, "AsyncClient",
         lambda **kwargs: REAL_ASYNC_CLIENT(transport=httpx.MockTransport(handler), **kwargs),
     )
     return state
