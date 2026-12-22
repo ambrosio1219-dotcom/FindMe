@@ -11,8 +11,11 @@ import {
   CalendarDays,
   Check,
   ChevronLeft,
+  CircleCheck,
   Coffee,
   Drama,
+  Hourglass,
+  Keyboard,
   Mail,
   MoreVertical,
   Palette,
@@ -21,6 +24,7 @@ import {
   Send,
   SlidersHorizontal,
   UserRoundCheck,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
 
@@ -57,8 +61,24 @@ import {
 
 type View = "office" | "mail";
 
-const STATUS_LABEL: Record<AgentStatus, string> = { ready: "준비됨", working: "작업 중", waiting: "승인 대기" };
-const STATUS_DOT: Record<AgentStatus, string> = { ready: "bg-primary", working: "bg-link", waiting: "bg-amber-500" };
+// [수정 12/22] 상태마다 글자·아이콘·색을 한 벌로 (3D 이름표와 오른쪽 상세 카드가 StatusBadge로 같이 씀)
+const STATUS: Record<AgentStatus, { label: string; icon: LucideIcon; className: string }> = {
+  ready: {
+    label: "준비됨",
+    icon: CircleCheck,
+    className: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  },
+  working: {
+    label: "작업 중",
+    icon: Keyboard,
+    className: "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300",
+  },
+  waiting: {
+    label: "승인 대기",
+    icon: Hourglass,
+    className: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  },
+};
 const STEP_LABEL: Record<StepState, string> = { done: "끝남", handoff: "넘겨받음", active: "진행 중", pending: "곧 진행" };
 
 // 에이전트 이름별 색 (여러 방에 나와도 같은 색)
@@ -72,6 +92,13 @@ const AGENT_COLORS: Record<string, string> = {
   Nova: "border-teal-300 bg-teal-50 text-teal-700",
   Lumi: "border-rose-300 bg-rose-50 text-rose-700",
 };
+// [추가 12/22] 왼쪽 방 선택과 오른쪽 상세가 같이 쓰는 모양: 테두리 있는 판(PANEL) 위에 옅은 회색 카드(CARD), 고른 카드는 파란 테두리(SELECTED)
+// 간격은 묶음 사이 gap-4, 묶음 안 카드 사이 gap-2로 맞춤. 메일함(mail-inbox.tsx)의 판도 같은 모양
+const PANEL = "rounded-2xl border bg-background p-3 shadow-sm";
+const CARD = "rounded-xl border bg-muted/60 p-3";
+const CARD_BUTTON = cn(CARD, "flex w-full items-center gap-3 text-left transition-colors hover:bg-accent");
+const SELECTED = "border-link bg-info/50 ring-2 ring-link/20 hover:bg-info";
+const SECTION_TITLE = "text-xs font-semibold text-muted-foreground";
 const ROOM_ICON_COLORS = ["text-orange-500", "text-sky-500", "text-emerald-600", "text-violet-500", "text-amber-500"];
 
 // [추가 12/21] 3D 장면은 three.js가 브라우저(WebGL)에서만 돌아서 서버 렌더링 없이 불러옴 (관리자 사무실을 열 때만 내려받음)
@@ -140,7 +167,7 @@ function IconRail({ view, onChange }: { view: View; onChange: (view: View) => vo
   ];
 
   return (
-    <nav aria-label="관리자 메뉴" className="hidden flex-col items-center gap-6 rounded-2xl bg-background/80 py-4 shadow-sm xl:flex">
+    <nav aria-label="관리자 메뉴" className={cn(PANEL, "hidden flex-col items-center gap-6 px-0 py-4 xl:flex")}>
       <BrandMark className="size-9" />
       <div className="flex flex-col items-center gap-2">
         {items.map((item) => (
@@ -184,7 +211,7 @@ function RoomList({
   const position = ROOMS.findIndex((room) => room.id === selectedId) + 1;
 
   return (
-    <aside aria-label="채팅방" className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-background/80 p-3 shadow-sm">
+    <aside aria-label="채팅방" className={cn(PANEL, "flex min-h-0 flex-col gap-4 overflow-y-auto")}>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="icon-sm" disabled aria-label="뒤로 (준비 중)">
           <ChevronLeft aria-hidden="true" />
@@ -203,16 +230,13 @@ function RoomList({
       </div>
 
       {/* [수정 12/21] 휴대폰에서는 라운지·일정방·메일함 카드를 숨겨 팀 5개가 첫 화면에 다 보이게 한다 (docs/agent-office-mobile-layout.md) */}
-      <div className="hidden flex-col gap-3 md:flex">
+      <div className="hidden flex-col gap-2 md:flex">
         {/* [수정 12/21] 라운지 카드를 누르면 가운데 3D가 5팀 전체 보기로 바뀜 (전체 보기 중이면 파란 테두리) */}
         <button
           type="button"
           onClick={onShowAll}
           aria-pressed={sceneMode === "all"}
-          className={cn(
-            "flex items-center gap-3 rounded-xl border bg-background p-3 text-left shadow-xs transition-colors hover:bg-accent",
-            sceneMode === "all" && "border-link ring-2 ring-link/20",
-          )}
+          className={cn(CARD_BUTTON, sceneMode === "all" && SELECTED)}
         >
           <Coffee className="size-6 shrink-0 text-amber-700" aria-hidden="true" />
           <span className="min-w-0">
@@ -229,7 +253,7 @@ function RoomList({
         <button
           type="button"
           onClick={onOpenMail}
-          className="flex items-center gap-3 rounded-xl border bg-background p-3 text-left shadow-xs transition-colors hover:bg-accent"
+          className={CARD_BUTTON}
         >
           <Mail className="size-6 shrink-0 text-link" aria-hidden="true" />
           <span className="min-w-0">
@@ -239,55 +263,54 @@ function RoomList({
         </button>
       </div>
 
-      <div className="flex items-center justify-between px-1 text-xs font-medium text-muted-foreground md:mt-2">
-        <h2>방 목록</h2>
-        <span>
-          {position} / {ROOMS.length}
-        </span>
-      </div>
-      <Button variant="outline" size="sm" className="hidden rounded-full md:inline-flex" disabled>
-        <Plus aria-hidden="true" />새 채팅방 (준비 중)
-      </Button>
+      <section className="flex flex-col gap-2">
+        <div className={cn(SECTION_TITLE, "flex items-center justify-between")}>
+          <h2>방 목록</h2>
+          <span>
+            {position} / {ROOMS.length}
+          </span>
+        </div>
+        <Button variant="outline" size="sm" className="hidden rounded-full md:inline-flex" disabled>
+          <Plus aria-hidden="true" />새 채팅방 (준비 중)
+        </Button>
 
-      <ul className="flex flex-col gap-2">
-        {ROOMS.map((room, index) => {
-          const selected = room.id === selectedId;
-          return (
-            <li key={room.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(room.id)}
-                aria-current={selected ? "true" : undefined}
-                className={cn(
-                  "relative flex w-full items-center gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:bg-accent",
-                  selected && "border-link ring-2 ring-link/20",
-                )}
-              >
-                {/* 승인을 기다리는 방: 선택하지 않았을 때 왼쪽 위 빨간 점 */}
-                {room.approval && !selected && (
-                  <>
-                    <span aria-hidden="true" className="absolute top-2 left-2 size-2 rounded-full bg-destructive" />
-                    <span className="sr-only">확인 필요</span>
-                  </>
-                )}
-                <room.icon className={cn("size-6 shrink-0", ROOM_ICON_COLORS[index])} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{room.name}</span>
-                  <span className="block text-xs text-muted-foreground">{countText(room)}</span>
-                </span>
-                <MoreVertical className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+        <ul className="flex flex-col gap-2">
+          {ROOMS.map((room, index) => {
+            const selected = room.id === selectedId;
+            return (
+              <li key={room.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(room.id)}
+                  aria-current={selected ? "true" : undefined}
+                  className={cn(CARD_BUTTON, "relative", selected && SELECTED)}
+                >
+                  {/* 승인을 기다리는 방: 선택하지 않았을 때 왼쪽 위 빨간 점 */}
+                  {room.approval && !selected && (
+                    <>
+                      <span aria-hidden="true" className="absolute top-2 left-2 size-2 rounded-full bg-destructive" />
+                      <span className="sr-only">확인 필요</span>
+                    </>
+                  )}
+                  <room.icon className={cn("size-6 shrink-0", ROOM_ICON_COLORS[index])} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{room.name}</span>
+                    <span className="block text-xs text-muted-foreground">{countText(room)}</span>
+                  </span>
+                  <MoreVertical className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </aside>
   );
 }
 
 function InfoCard({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border bg-background p-3 shadow-xs">
+    <div className={cn(CARD, "flex items-center gap-3")}>
       {icon}
       <div className="min-w-0">
         <p className="text-sm font-semibold">{title}</p>
@@ -340,15 +363,16 @@ function OfficeScene({
             selectedRoomId={room.id}
             mode={mode}
             onSelectRoom={onSelectRoom}
-            renderAgentLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} />}
+            renderAgentLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} selected={agent === leader} />}
             renderRoomBadge={(item, index) => (
               <RoomBadge room={item} index={index} selected={item.id === room.id} onSelect={() => onSelectRoom(item.id)} />
             )}
             clickActionOf={(agent) => (agent.name === PERSONA_MANAGER ? () => router.push(PERSONA_PATH) : undefined)}
           />
           {/* 승인 요청 카드는 한 팀을 볼 때만 (전체 보기에서는 방들을 가리지 않게 숨기고, 팀 배지의 빨간 점으로 알림) */}
+          {/* [수정 12/22] 캐릭터가 방 뒤쪽 화이트보드까지 걸어가므로, 이름표를 가리지 않게 가운데에서 왼쪽 위 구석으로 옮김 */}
           {!all && room.approval && (
-            <div className="absolute top-0 left-1/2 z-20 w-80 -translate-x-1/2 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
+            <div className="absolute top-0 left-0 z-20 w-72 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
               <ApprovalHeader approval={room.approval} />
               <p className="mt-2 text-sm">{room.approval.message}</p>
               <ApprovalActions />
@@ -412,17 +436,30 @@ function RoomBadge({ room, index, selected, onSelect }: { room: Room; index: num
   );
 }
 
+// [추가 12/22] 상태 표시: 상태별 색 + 작은 아이콘 + 글자 (색만으로 구분하지 않게)
+function StatusBadge({ status }: { status: AgentStatus }) {
+  const { label, icon: Icon, className } = STATUS[status];
+  return (
+    <Badge variant="outline" className={cn("shrink-0 px-1.5 text-[10px]", className)}>
+      <Icon aria-hidden="true" />
+      {label}
+    </Badge>
+  );
+}
+
 // [수정 12/21] 3D 캐릭터 머리 위에 붙는 이름표 (예전 점선 원 카드 대신)
-function AgentLabel({ agent, number }: { agent: Agent; number: number }) {
+// [수정 12/22] selected = 오른쪽 상세에 나오는 담당 에이전트. 파란 테두리와 큰 글자로 더 또렷하게 보여 줌
+function AgentLabel({ agent, number, selected }: { agent: Agent; number: number; selected: boolean }) {
   const persona = agent.name === PERSONA_MANAGER;
   const className = cn(
-    "flex flex-col items-center rounded-xl border bg-background/95 px-2 py-1 text-[11px] leading-tight whitespace-nowrap shadow-sm",
-    agent.status === "waiting" && "border-amber-400 ring-2 ring-amber-400/30",
+    "flex flex-col items-center gap-1 rounded-xl border bg-background/90 px-2 py-1 text-[11px] leading-tight whitespace-nowrap shadow-sm",
+    agent.status === "waiting" && "border-amber-400",
+    selected && "border-link bg-background px-2.5 py-1.5 text-xs shadow-md ring-2 ring-link/40",
     persona && "pointer-events-auto transition-colors hover:bg-muted",
   );
   const content = (
     <>
-      <span className="flex items-center gap-1 font-semibold">
+      <span className={cn("flex items-center gap-1 font-semibold", selected && "font-bold")}>
         {agent.name}
         <span className="font-normal text-muted-foreground">에이전트 {number}</span>
         {agent.name === MAIL_MANAGER && (
@@ -433,10 +470,7 @@ function AgentLabel({ agent, number }: { agent: Agent; number: number }) {
         )}
         {persona && <Drama className="size-3 text-link" aria-hidden="true" />}
       </span>
-      <span className="flex items-center gap-1 text-muted-foreground">
-        <span aria-hidden="true" className={cn("size-1.5 rounded-full", STATUS_DOT[agent.status])} />
-        {STATUS_LABEL[agent.status]}
-      </span>
+      <StatusBadge status={agent.status} />
       {persona && <span className="text-link">페르소나 관리 →</span>}
     </>
   );
@@ -500,7 +534,7 @@ function RoomPanel({ room }: { room: Room }) {
   return (
     <aside
       aria-label={`${room.name} 상세`}
-      className="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-background/80 p-3 shadow-sm lg:col-span-2 xl:col-span-1"
+      className={cn(PANEL, "flex min-h-0 flex-col overflow-y-auto lg:col-span-2 xl:col-span-1")}
     >
       <Tabs defaultValue="detail">
         <TabsList className="w-full rounded-full">
@@ -509,8 +543,8 @@ function RoomPanel({ room }: { room: Room }) {
           <TabsTrigger value="thread" className="rounded-full">대화</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="detail" className="flex flex-col gap-5 pt-2">
-          <div className="flex flex-col gap-2 rounded-xl border bg-background p-3">
+        <TabsContent value="detail" className="flex flex-col gap-4 pt-2">
+          <div className={cn(CARD, "flex flex-col gap-2")}>
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
@@ -520,28 +554,28 @@ function RoomPanel({ room }: { room: Room }) {
               </span>
               <span className="text-sm font-semibold">{leader.name}</span>
               <span className="truncate text-xs text-muted-foreground">{leader.role}</span>
-              <Badge variant="outline" className="ml-auto shrink-0 text-[10px]">
-                {STATUS_LABEL[leader.status]}
-              </Badge>
+              <span className="ml-auto flex shrink-0">
+                <StatusBadge status={leader.status} />
+              </span>
             </div>
             <p className="text-xs text-muted-foreground">{leader.note}</p>
           </div>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold text-muted-foreground">확인 필요</h3>
+            <h3 className={SECTION_TITLE}>확인 필요</h3>
             {room.approval ? (
-              <div className="rounded-xl border border-info-border bg-info/50 p-3">
+              <div className={cn(CARD, "border-info-border bg-info/50")}>
                 <ApprovalHeader approval={room.approval} />
                 <p className="mt-2 text-sm">{room.approval.message}</p>
                 <ApprovalActions />
               </div>
             ) : (
-              <p className="rounded-xl border border-dashed p-3 text-xs text-muted-foreground">지금은 확인할 일이 없어요.</p>
+              <p className={cn(CARD, "border-dashed text-xs text-muted-foreground")}>지금은 확인할 일이 없어요.</p>
             )}
           </section>
 
-          <section className="flex flex-col gap-3">
-            <h3 className="text-xs font-semibold text-muted-foreground">지금 실제로 하는 일</h3>
+          <section className="flex flex-col gap-2">
+            <h3 className={SECTION_TITLE}>지금 실제로 하는 일</h3>
             <ol className="flex flex-col">
               {room.steps.map((step, index) => (
                 <StepItem key={`${step.agent}-${step.title}`} step={step} last={index === room.steps.length - 1} />
@@ -552,7 +586,7 @@ function RoomPanel({ room }: { room: Room }) {
 
         <TabsContent value="outputs" className="flex flex-col gap-2 pt-2">
           {room.outputs.map((output) => (
-            <div key={output.title} className="rounded-xl border bg-background p-3">
+            <div key={output.title} className={CARD}>
               <p className="text-sm font-semibold">{output.title}</p>
               <p className="text-xs text-muted-foreground">{output.description}</p>
               <p className="mt-2 text-[11px] text-muted-foreground">{output.agent} 에이전트</p>
@@ -564,10 +598,7 @@ function RoomPanel({ room }: { room: Room }) {
           {room.thread.map((message, index) => (
             <div
               key={`${message.author}-${index}`}
-              className={cn(
-                "rounded-xl border p-3 text-sm",
-                message.author === "관리자" ? "ml-6 bg-info/50" : "mr-6 bg-background",
-              )}
+              className={cn(CARD, "text-sm", message.author === "관리자" ? "ml-6 bg-info/50" : "mr-6")}
             >
               <p className="text-xs font-semibold">{message.author}</p>
               <p>{message.text}</p>

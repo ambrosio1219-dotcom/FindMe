@@ -155,7 +155,7 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
   }
 
   return (
-    <section aria-label="메일함" className={cn("flex min-h-0 flex-col gap-3 rounded-2xl bg-background/80 p-3 shadow-sm", className)}>
+    <section aria-label="메일함" className={cn("flex min-h-0 flex-col gap-3 rounded-2xl border bg-background p-3 shadow-sm", className)}>
       <header className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="사무실로 돌아가기">
           <ArrowLeft aria-hidden="true" />
