@@ -16,14 +16,16 @@ import { SEATS, createRoomMotion, legAngles, standing, stepRoom, type Actor, typ
 //   모두 숨쉬듯 들썩이고 가끔 눈을 깜빡인다. 움직임 줄이기에서는 자리에 앉은 상태별 자세로 멈춰 있다 (motionTime)
 // 이름표(이름·상태)는 agent-office.tsx가 renderLabel로 넘기고, 여기서는 캐릭터 머리 위 화면 위치로 옮기기만 한다
 //   drei Html은 이름표마다 React 루트를 따로 만들어서, 개발 모드(StrictMode)에서 루트가 겹쳐 이름표가 사라져 쓰지 않음
-// [추가 12/21] clickActionOf가 동작을 돌려주는 에이전트(페르소나 관리자)는 캐릭터를 누를 수 있다 (올리면 손가락 커서·살짝 커짐)
+// [추가 12/21] clickActionOf가 동작을 돌려주는 에이전트(페르소나 관리자·메일 관리자)는 캐릭터를 누를 수 있다 (올리면 손가락 커서·살짝 커짐)
+// [수정 12/22] 라운지(components/lounge-3d.tsx)도 같은 캐릭터를 써서 Worker·Plant·LabelTracker·fitView 등을 내보낸다
 // [수정 12/21] 5개 팀 사무실을 한 장면(캔버스 하나)에 십자로 놓고, 보기 방식(mode)에 따라 카메라만 옮긴다 (안티그래비티 명세 all-five-teams-3d-spec.md)
 //   all(전체 라운지) = 5팀이 다 보이게 줌 + 방마다 팀 배지 하나 · focus(한 팀) = 고른 팀으로 줌 + 그 팀 에이전트 이름표 3개
 //   다른 팀 방을 누르면(또는 배지를 누르면) 그 팀으로 옮겨 간다. 페르소나 관리자 캐릭터는 focus로 보는 팀에서만 누를 수 있다
 
 export type SceneMode = "all" | "focus";
-type Vec3 = [number, number, number];
-type Look = { hair: string; shirt: string };
+export type Vec3 = [number, number, number];
+// hairStyle이 없으면 자리 번호로 정하고, headwear는 머리에 씌울 장식 (라운지 캐릭터)
+export type Look = { hair: string; shirt: string; hairStyle?: number; headwear?: ReactNode };
 
 // 에이전트 이름별 머리카락·옷 색 (agent-office.tsx AGENT_COLORS와 같은 계열)
 const LOOKS: Record<string, Look> = {
@@ -40,7 +42,7 @@ const DEFAULT_LOOK: Look = { hair: "#a8a29e", shirt: "#e7e5e4" };
 const SKIN = "#ffdcc5";
 const PANTS = "#64748b";
 
-const LABEL_HEIGHT = 2.05; // 이름표 아래쪽 끝을 붙일 높이 (앉은 캐릭터 머리 위). 이름표가 길어지면 위로 늘어나서 머리·느낌표를 가리지 않음
+export const LABEL_HEIGHT = 2.05; // 이름표 아래쪽 끝을 붙일 높이 (앉은 캐릭터 머리 위). 이름표가 길어지면 위로 늘어나서 머리·느낌표를 가리지 않음
 const LABEL_GAP = 4; // 이름표끼리 띄울 간격(px)
 
 // [추가 12/22] 캐릭터 다리 길이. 일어서면 몸이 STAND_RISE만큼 올라간다
@@ -48,7 +50,7 @@ const HIP_HEIGHT = 0.55; // 앉았을 때 엉덩이 높이
 const THIGH = 0.3;
 const SHIN = 0.34;
 const FOOT = 0.085; // 다리 굵기(반지름)
-const STAND_RISE = THIGH + SHIN + FOOT - HIP_HEIGHT;
+export const STAND_RISE = THIGH + SHIN + FOOT - HIP_HEIGHT;
 const CHAIR_PULL = 0.42; // 일어날 때 의자를 뒤로 빼는 거리
 
 // [추가 12/21] 팀 사무실 가운데 자리 [x, 0, z]: 바닥 9.5 + 통로 3.5 = 13 간격의 십자(+) 배치
@@ -67,7 +69,7 @@ const SELECTED_OUTLINE = "#4493f8"; // 왼쪽 목록의 선택 테두리(text-li
 const HOVER_OUTLINE = "#93c5fd";
 
 // 카메라는 늘 같은 방향(오른쪽 앞 위)에서 본다. 정사영이라 거리는 보이는 크기와 상관없고, 화면 크기는 zoom으로 정한다
-const VIEW_OFFSET = new Vector3(30, 27, 30);
+export const VIEW_OFFSET = new Vector3(30, 27, 30);
 const VIEW = new Matrix4().lookAt(VIEW_OFFSET, new Vector3(0, 0, 0), new Vector3(0, 1, 0));
 const SCREEN_RIGHT = new Vector3().setFromMatrixColumn(VIEW, 0); // 화면 오른쪽 방향 (월드 좌표)
 const SCREEN_UP = new Vector3().setFromMatrixColumn(VIEW, 1); // 화면 위쪽 방향
@@ -188,14 +190,14 @@ export function Office3D({
 }
 
 // [추가 12/21] 보이는 방들의 바닥 모서리(바닥 아래~화이트보드 높이)를 화면에 투영해, 모두 들어가는 줌과 화면 가운데 점을 구한다 (drei Bounds 대신)
-function fitView(centers: Vec3[], width: number, height: number) {
+export function fitView(centers: Vec3[], width: number, height: number, [halfX, halfZ] = [ROOM_HALF, ROOM_HALF]) {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const [cx, , cz] of centers) {
-    for (const dx of [-ROOM_HALF, ROOM_HALF]) {
-      for (const dz of [-ROOM_HALF, ROOM_HALF]) {
+    for (const dx of [-halfX, halfX]) {
+      for (const dz of [-halfZ, halfZ]) {
         for (const y of [-0.5, CONTENT_TOP]) {
           POINT.set(cx + dx, y, cz + dz);
           const screenX = POINT.dot(SCREEN_RIGHT);
@@ -246,7 +248,7 @@ function CameraRig({ mode, selectedRoomId, reduceMotion }: { mode: SceneMode; se
 
 // 매 장면마다 표를 붙일 점을 화면 좌표로 바꿔 옮긴다 (카메라·캐릭터가 움직이거나 창 크기가 바뀌어도 따라감)
 // [추가 12/22] spread = 캐릭터끼리 가까이 서면 뒤쪽(화면 위쪽) 이름표를 위로 밀어 겹치지 않게 한다
-function LabelTracker({
+export function LabelTracker({
   labelsRef,
   count,
   anchorOf,
@@ -493,7 +495,7 @@ function Room() {
   );
 }
 
-function Plant({ position }: { position: Vec3 }) {
+export function Plant({ position }: { position: Vec3 }) {
   return (
     <group position={position}>
       <mesh position={[0, 0.25, 0]} castShadow>
@@ -610,7 +612,7 @@ function WorkMark({ actor, phase }: { actor: Actor; phase: number }) {
 }
 
 // [추가 12/22] 방 안을 돌아다니는 캐릭터 하나: 위치와 방향을 옮기고, 승인 대기 느낌표가 같이 따라간다
-function Worker({
+export function Worker({
   actor,
   waiting,
   look,
@@ -706,7 +708,8 @@ function Character({ actor, look, phase }: { actor: Actor; look: Look; phase: nu
             <sphereGeometry args={[0.34, 32, 32]} />
             <meshStandardMaterial color={SKIN} roughness={0.6} />
           </mesh>
-          <Hair color={look.hair} hairStyle={actor.index} />
+          <Hair color={look.hair} hairStyle={look.hairStyle ?? actor.index} />
+          {look.headwear}
           <group ref={eyes} position={[0, 0.02, 0.31]}>
             {[-0.11, 0.11].map((x) => (
               <mesh key={x} position={[x, 0, 0]}>
@@ -769,7 +772,7 @@ function Arm({ color }: { color: string }) {
   );
 }
 
-// 머리카락: 윗머리(앞쪽을 살짝 들어 올린 반구) + 옆·뒤를 덮는 뒷머리, 자리마다 모양을 바꿈 (0 올림머리 · 1 양갈래 · 2 단발)
+// 머리카락: 윗머리(앞쪽을 살짝 들어 올린 반구) + 옆·뒤를 덮는 뒷머리, 자리마다 모양을 바꿈 (0 올림머리 · 1 양갈래 · 2 단발 · 라운지만 3 포니테일 · 4 긴 머리)
 function Hair({ color, hairStyle }: { color: string; hairStyle: number }) {
   const material = <meshStandardMaterial color={color} roughness={0.8} />;
 
@@ -796,6 +799,18 @@ function Hair({ color, hairStyle }: { color: string; hairStyle: number }) {
             {material}
           </mesh>
         ))}
+      {hairStyle === 3 && (
+        <mesh position={[0, -0.02, -0.42]} rotation={[0.45, 0, 0]} castShadow>
+          <capsuleGeometry args={[0.1, 0.26, 6, 12]} />
+          {material}
+        </mesh>
+      )}
+      {hairStyle === 4 && (
+        <mesh position={[0, -0.28, -0.16]} scale={[1, 1, 0.6]} castShadow>
+          <capsuleGeometry args={[0.29, 0.2, 6, 16]} />
+          {material}
+        </mesh>
+      )}
     </group>
   );
 }

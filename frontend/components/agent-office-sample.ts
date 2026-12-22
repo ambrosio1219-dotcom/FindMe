@@ -55,7 +55,7 @@ export type Room = {
 };
 
 export const SCHEDULE = { running: 5, total: 6 }; // 일정방: 예약 작업 수
-// [추가 12/18] 메일 관리자: 사무실 대표 에이전트 한 명이 메일함(findme@paulrs.com)을 맡는다. 지금은 표시만 하고, 나중에 분류·답장 초안을 맡길 자리
+// [추가 12/18] 메일 관리자: 사무실 대표 에이전트 한 명이 메일함(findme@paulrs.com)을 맡는다. 사무실에서 이 캐릭터를 누르면 메일함이 열림. 나중에 분류·답장 초안을 맡길 자리
 export const MAIL_MANAGER = "Ara";
 // [추가 12/21] 페르소나 관리자: 사주 등 손님을 맞는 페이지의 페르소나(이름·말투·소개)를 맡는다. 사무실에서 이 캐릭터를 누르면 페르소나 관리 페이지(/admin/persona)로 감
 export const PERSONA_MANAGER = "Miro";
@@ -67,7 +67,7 @@ export const ROOMS: Room[] = [
     name: "마케팅팀",
     icon: Megaphone,
     agents: [
-      { name: "Ara", role: "오른팔 · 만능형", status: "ready", note: "할 일을 기다리는 중이에요. 아래 채팅창에 아무거나 입력해 보세요." },
+      { name: "Ara", role: "메일 관리자", status: "ready", note: "할 일을 기다리는 중이에요. 아래 채팅창에 아무거나 입력해 보세요." },
       { name: "Miro", role: "페르소나 관리자", status: "waiting", note: "출시 문구 승인을 기다리고 있어요." },
       { name: "Remi", role: "데이터 분석가", status: "working", note: "지난달 채널별 성과를 정리하고 있어요." },
     ],
@@ -98,7 +98,7 @@ export const ROOMS: Room[] = [
     name: "새 프로젝트 리딩팀",
     icon: Rocket,
     agents: [
-      { name: "Ara", role: "오른팔 · 만능형", status: "ready", note: "새 프로젝트 요청을 기다리고 있어요." },
+      { name: "Ara", role: "메일 관리자", status: "ready", note: "새 프로젝트 요청을 기다리고 있어요." },
       { name: "Juno", role: "기획자", status: "working", note: "작업 분해 구조(WBS)를 만들고 있어요." },
       { name: "Theo", role: "일정 관리자", status: "working", note: "마감일에 맞춰 일정을 나누고 있어요." },
     ],
@@ -121,7 +121,7 @@ export const ROOMS: Room[] = [
     agents: [
       { name: "Kai", role: "개발자", status: "working", note: "메일 보내기 API를 점검하고 있어요." },
       { name: "Nova", role: "테스터", status: "working", note: "회귀 테스트를 돌리고 있어요." },
-      { name: "Ara", role: "오른팔 · 만능형", status: "ready", note: "다음 작업을 기다리고 있어요." },
+      { name: "Ara", role: "메일 관리자", status: "ready", note: "다음 작업을 기다리고 있어요." },
     ],
     approval: null,
     steps: [

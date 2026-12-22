@@ -3,7 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlarmClock,
   ArrowLeft,
@@ -122,7 +122,9 @@ function countText(room: Room) {
 
 export function AgentOffice() {
   const [roomId, setRoomId] = useState(ROOMS[0].id);
-  const [view, setView] = useState<View>("office");
+  // [수정 12/22] 주소록에서 돌아올 때(/admin?view=mail)는 메일함부터 보여 줌
+  const startWithMail = useSearchParams().get("view") === "mail";
+  const [view, setView] = useState<View>(startWithMail ? "mail" : "office");
   const [sceneMode, setSceneMode] = useState<SceneMode>("all"); // [추가 12/21] 첫 화면은 5팀 전체 라운지
   const room = ROOMS.find((item) => item.id === roomId) ?? ROOMS[0];
   const focusRoom = (id: string) => {
@@ -150,7 +152,13 @@ export function AgentOffice() {
               onShowAll={showAll}
               onOpenMail={() => setView("mail")}
             />
-            <OfficeScene room={room} mode={sceneMode} onSelectRoom={focusRoom} onShowAll={showAll} />
+            <OfficeScene
+              room={room}
+              mode={sceneMode}
+              onSelectRoom={focusRoom}
+              onShowAll={showAll}
+              onOpenMail={() => setView("mail")}
+            />
             <RoomPanel room={room} />
           </>
         )}
@@ -325,15 +333,22 @@ function OfficeScene({
   mode,
   onSelectRoom,
   onShowAll,
+  onOpenMail,
 }: {
   room: Room;
   mode: SceneMode;
   onSelectRoom: (id: string) => void;
   onShowAll: () => void;
+  onOpenMail: () => void;
 }) {
   const router = useRouter();
   const leader = room.agents[0];
   const all = mode === "all";
+  // 누를 수 있는 캐릭터: 페르소나 관리자는 페르소나 관리 페이지로, 메일 관리자는 메일함으로 ([추가 12/22])
+  const clickActionOf = (agent: Agent) => {
+    if (agent.name === PERSONA_MANAGER) return () => router.push(PERSONA_PATH);
+    return agent.name === MAIL_MANAGER ? onOpenMail : undefined;
+  };
 
   return (
     <section aria-label={all ? "전체 사무실" : `${room.name} 사무실`} className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl p-2 md:p-4">
@@ -363,16 +378,18 @@ function OfficeScene({
             selectedRoomId={room.id}
             mode={mode}
             onSelectRoom={onSelectRoom}
-            renderAgentLabel={(agent, index) => <AgentLabel agent={agent} number={index + 1} selected={agent === leader} />}
+            renderAgentLabel={(agent, index) => (
+              <AgentLabel agent={agent} number={index + 1} selected={agent === leader} onOpenMail={onOpenMail} />
+            )}
             renderRoomBadge={(item, index) => (
               <RoomBadge room={item} index={index} selected={item.id === room.id} onSelect={() => onSelectRoom(item.id)} />
             )}
-            clickActionOf={(agent) => (agent.name === PERSONA_MANAGER ? () => router.push(PERSONA_PATH) : undefined)}
+            clickActionOf={clickActionOf}
           />
           {/* 승인 요청 카드는 한 팀을 볼 때만 (전체 보기에서는 방들을 가리지 않게 숨기고, 팀 배지의 빨간 점으로 알림) */}
-          {/* [수정 12/22] 캐릭터가 방 뒤쪽 화이트보드까지 걸어가므로, 이름표를 가리지 않게 가운데에서 왼쪽 위 구석으로 옮김 */}
+          {/* [수정 12/22] 캐릭터가 방 뒤쪽 화이트보드까지 걸어가므로, 이름표를 가리지 않게 캐릭터가 지나가지 않는 왼쪽 아래 구석에 둠 */}
           {!all && room.approval && (
-            <div className="absolute top-0 left-0 z-20 w-72 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
+            <div className="absolute bottom-0 left-0 z-20 w-72 rounded-2xl border-2 border-foreground bg-background p-3 shadow-lg">
               <ApprovalHeader approval={room.approval} />
               <p className="mt-2 text-sm">{room.approval.message}</p>
               <ApprovalActions />
@@ -449,20 +466,21 @@ function StatusBadge({ status }: { status: AgentStatus }) {
 
 // [수정 12/21] 3D 캐릭터 머리 위에 붙는 이름표 (예전 점선 원 카드 대신)
 // [수정 12/22] selected = 오른쪽 상세에 나오는 담당 에이전트. 파란 테두리와 큰 글자로 더 또렷하게 보여 줌
-function AgentLabel({ agent, number, selected }: { agent: Agent; number: number; selected: boolean }) {
+function AgentLabel({ agent, number, selected, onOpenMail }: { agent: Agent; number: number; selected: boolean; onOpenMail: () => void }) {
   const persona = agent.name === PERSONA_MANAGER;
+  const mail = agent.name === MAIL_MANAGER;
   const className = cn(
     "flex flex-col items-center gap-1 rounded-xl border bg-background/90 px-2 py-1 text-[11px] leading-tight whitespace-nowrap shadow-sm",
     agent.status === "waiting" && "border-amber-400",
     selected && "border-link bg-background px-2.5 py-1.5 text-xs shadow-md ring-2 ring-link/40",
-    persona && "pointer-events-auto transition-colors hover:bg-muted",
+    (persona || mail) && "pointer-events-auto transition-colors hover:bg-muted",
   );
   const content = (
     <>
       <span className={cn("flex items-center gap-1 font-semibold", selected && "font-bold")}>
         {agent.name}
         <span className="font-normal text-muted-foreground">에이전트 {number}</span>
-        {agent.name === MAIL_MANAGER && (
+        {mail && (
           <>
             <Mail className="size-3 text-link" aria-hidden="true" />
             <span className="sr-only">메일 관리자</span>
@@ -472,14 +490,23 @@ function AgentLabel({ agent, number, selected }: { agent: Agent; number: number;
       </span>
       <StatusBadge status={agent.status} />
       {persona && <span className="text-link">페르소나 관리 →</span>}
+      {mail && <span className="text-link">메일함 열기 →</span>}
     </>
   );
 
   // [추가 12/21] 페르소나 관리자 이름표는 페르소나 관리 페이지로 가는 링크 (키보드로도 갈 수 있게. 3D 캐릭터 누르기와 같은 곳)
-  return persona ? (
-    <Link href={PERSONA_PATH} className={className}>
+  // [추가 12/22] 메일 관리자 이름표는 메일함을 여는 버튼 (메일함은 주소가 없는 같은 페이지 화면이라 링크 대신 버튼)
+  if (persona) {
+    return (
+      <Link href={PERSONA_PATH} className={className}>
+        {content}
+      </Link>
+    );
+  }
+  return mail ? (
+    <button type="button" onClick={onOpenMail} className={className}>
       {content}
-    </Link>
+    </button>
   ) : (
     <div className={className}>{content}</div>
   );

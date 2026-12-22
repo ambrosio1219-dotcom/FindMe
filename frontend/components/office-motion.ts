@@ -7,8 +7,10 @@ import type { AgentStatus } from "@/components/agent-office-sample";
 //     볼일 자리는 모두 막다른 지점이라, 서 있는 캐릭터가 남의 길을 막지 않는다 (서로 기다리다 멈추는 일이 없음)
 //   자연스러운 전환: 동작이 바뀌는 순간의 자세에서 새 동작의 자세로 MIX_SECONDS 동안 섞는다
 //   캐릭터마다 다르게: HABITS(속도·좋아하는 동작과 볼일) + 이름·방으로 만든 난수
+// [수정 12/22] 자리·길·볼일·자리에서 하는 동작을 방 지도(RoomMap)로 묶어 받는다. 관리자 사무실은 OFFICE_MAP, 일반 사용자 라운지는 components/lounge-map.ts
 
-export type Spot = { x: number; z: number; heading: number }; // 방 가운데가 0, 0 · heading = y축 회전 (0이면 +z를 봄)
+// 방 가운데가 0, 0 · heading = y축 회전 (0이면 +z를 봄) · group = 같이 앉은 무리 (있으면 손짓·대화는 그 무리끼리만)
+export type Spot = { x: number; z: number; heading: number; group?: number };
 
 // 1·2·3번 에이전트 자리: 화면에서 왼쪽·가운데 앞·오른쪽
 export const SEATS: Spot[] = [
@@ -17,7 +19,7 @@ export const SEATS: Spot[] = [
   { x: 1.3, z: -2.4, heading: Math.PI / 2 },
 ];
 
-const VIEW_HEADING = Math.PI / 4; // 카메라(관리자)가 있는 쪽
+export const VIEW_HEADING = Math.PI / 4; // 카메라(관리자)가 있는 쪽
 
 type NodeId =
   | "seat0" | "seat1" | "seat2" // 의자 앞에 선 자리
@@ -25,7 +27,7 @@ type NodeId =
   | "hub" | "left" | "back" | "backRight" | "right" | "rightMid" | "rightFront" | "front" | "frontLeft" // 통로
   | "board" | "tableRight" | "tableLeft" | "sofa" | "plant" | "greet" | "visit0" | "visit1" | "visit2"; // 볼일 자리 (막다른 지점)
 
-const NODES: Record<NodeId, [number, number]> = {
+const NODES = {
   seat0: [-2.15, 1.6],
   seat1: [1.0, 0.95],
   seat2: [1.25, -2.4],
@@ -50,7 +52,7 @@ const NODES: Record<NodeId, [number, number]> = {
   visit0: [-1.75, 2.95],
   visit1: [2.35, 1.35],
   visit2: [1.75, -3.75],
-};
+} satisfies Record<NodeId, [number, number]>;
 
 const LINKS: [NodeId, NodeId][] = [
   ["seat0", "out0"], ["seat1", "lane"], ["seat2", "out2"],
@@ -66,7 +68,7 @@ export type Action =
   | "walk";
 
 type ErrandId = "board" | "tableRight" | "tableLeft" | "sofa" | "plant" | "greet" | "visit0" | "visit1" | "visit2";
-type Errand = { heading: number; action: Action; seconds: [number, number]; sitAt?: [number, number]; host?: number };
+export type Errand = { heading: number; action: Action; seconds: [number, number]; sitAt?: [number, number]; host?: number };
 
 // 볼일: 화이트보드에 쓰기 · 회의 테이블에서 자료 고르기 · 소파에서 쉬기 · 화분 살피기 · 앞으로 나와 관리자에게 손 흔들기 · 동료 자리에 가서 얘기하기
 const ERRANDS: Record<ErrandId, Errand> = {
@@ -80,12 +82,17 @@ const ERRANDS: Record<ErrandId, Errand> = {
   visit1: { heading: headingTo(NODES.visit1, [SEATS[1].x, SEATS[1].z]), action: "chat", seconds: [3.5, 5.5], host: 1 },
   visit2: { heading: headingTo(NODES.visit2, [SEATS[2].x, SEATS[2].z]), action: "chat", seconds: [3.5, 5.5], host: 2 },
 };
-const ERRAND_IDS = Object.keys(ERRANDS) as ErrandId[];
 
-type Choice = { action: Action; weight: number; seconds: [number, number] };
+// 상태 하나일 때 자리에서 하는 동작(choices)과 자리를 뜨기 전에 하는 동작 수(turns) · first = 처음 자세 · expecting = 찾아오는 동료를 기다릴 때
+export type Idle = {
+  choices: { action: Action; weight: number; seconds: [number, number] }[];
+  turns: [number, number];
+  first: Action;
+  expecting: Action;
+};
 
-// 상태별로 책상에서 하는 동작과, 자리를 뜨기 전에 하는 동작 수 (작업 중이 책상에 조금 더 오래 있음)
-const DESK: Record<AgentStatus, { choices: Choice[]; turns: [number, number] }> = {
+// 상태별로 책상에서 하는 동작 (작업 중이 책상에 조금 더 오래 있음)
+const DESK: Record<AgentStatus, Idle> = {
   working: {
     choices: [
       { action: "type", weight: 5, seconds: [3, 5] },
@@ -94,6 +101,8 @@ const DESK: Record<AgentStatus, { choices: Choice[]; turns: [number, number] }> 
       { action: "beckon", weight: 2, seconds: [1.8, 2.4] },
     ],
     turns: [4, 6],
+    first: "type",
+    expecting: "type",
   },
   waiting: {
     choices: [
@@ -104,6 +113,8 @@ const DESK: Record<AgentStatus, { choices: Choice[]; turns: [number, number] }> 
       { action: "beckon", weight: 2, seconds: [1.8, 2.4] },
     ],
     turns: [2, 4],
+    first: "wave",
+    expecting: "read",
   },
   ready: {
     choices: [
@@ -114,11 +125,25 @@ const DESK: Record<AgentStatus, { choices: Choice[]; turns: [number, number] }> 
       { action: "beckon", weight: 3, seconds: [1.8, 2.4] },
     ],
     turns: [2, 3],
+    first: "look",
+    expecting: "read",
   },
 };
 
+// 방 지도: 캐릭터가 앉는 자리, 걷는 지점과 연결, 볼일(이름 = 지점 이름), 자리에서 하는 동작
+// n번 자리에는 의자 앞에 선 지점 `seat${n}`이 있어야 한다
+export type RoomMap = {
+  seats: Spot[];
+  nodes: Record<string, [number, number]>;
+  links: [string, string][];
+  errands: Record<string, Errand>;
+  idle: Record<AgentStatus, Idle>;
+};
+const OFFICE_MAP: RoomMap = { seats: SEATS, nodes: NODES, links: LINKS, errands: ERRANDS, idle: DESK };
+
 // 캐릭터별 버릇: tempo 동작 길이 배율 · speed 걷는 빠르기(1초에 가는 거리) · likes 더 자주 하는 동작과 볼일
-const HABITS: Record<string, { tempo: number; speed: number; likes: (Action | ErrandId)[] }> = {
+type Habit = { tempo: number; speed: number; likes: string[] };
+const HABITS: Record<string, Habit> = {
   Ara: { tempo: 0.9, speed: 1.35, likes: ["beckon", "visit0", "visit1", "visit2", "greet"] }, // 동료를 자주 챙김
   Miro: { tempo: 1.1, speed: 1.1, likes: ["wave", "shift", "greet", "sofa"] }, // 차분히 기다리며 관리자를 봄
   Remi: { tempo: 1.0, speed: 1.2, likes: ["read", "board", "tableRight"] }, // 화면과 화이트보드를 오감
@@ -128,7 +153,6 @@ const HABITS: Record<string, { tempo: number; speed: number; likes: (Action | Er
   Nova: { tempo: 1.05, speed: 1.25, likes: ["read", "visit0", "visit1", "plant"] }, // 동료 화면을 확인함
   Lumi: { tempo: 1.2, speed: 1.05, likes: ["look", "board", "plant", "sofa"] }, // 느긋함
 };
-const DEFAULT_HABIT = { tempo: 1, speed: 1.2, likes: [] };
 const LIKE_WEIGHT = 3;
 
 // 자세 (단위: 라디안, eyeX만 거리). 팔은 어깨에서 x축(앞으로 들기, 음수)과 z축(옆으로 들기, 오른팔 +·왼팔 -)으로 돌린다
@@ -153,7 +177,7 @@ type Step =
   | { kind: "act"; action: Action; seconds: number; toward?: number } // toward = 바라볼 동료 번호, 없으면 관리자
   | { kind: "rise" }
   | { kind: "sit"; at: [number, number] } // 의자 또는 소파
-  | { kind: "walk"; path: NodeId[] }
+  | { kind: "walk"; path: string[] }
   | { kind: "turn"; heading: number }
   | { kind: "arrive"; host: number } // 동료 자리에 도착했다고 알림
   | { kind: "leave" }; // 볼일이 끝나 다음 갈 곳을 정함 (다른 볼일 또는 자기 자리)
@@ -161,7 +185,7 @@ type Step =
 export type Actor = {
   index: number;
   status: AgentStatus;
-  habit: { tempo: number; speed: number; likes: (Action | ErrandId)[] };
+  habit: Habit;
   random: () => number;
   x: number;
   z: number;
@@ -170,7 +194,7 @@ export type Actor = {
   sitAt: [number, number]; // 지금 앉는 자리 (의자 또는 소파)
   chairOut: number; // 자기 의자를 뒤로 뺀 정도 0~1
   atHome: boolean; // 자기 책상에 있음
-  node: NodeId;
+  node: string;
   speed: number;
   stride: number; // 걸음 위상 (간 거리에 맞춰 늘어남)
   gait: number; // 0 가만히 ~ 1 걷는 중
@@ -190,16 +214,15 @@ export type Actor = {
   callFrom: number | null; // 손짓한 동료 (다음 동작으로 답함)
 };
 
-export type RoomMotion = { actors: Actor[]; taken: Map<NodeId, number> };
+export type RoomMotion = { map: RoomMap; actors: Actor[]; taken: Map<string, number> };
 
 const MIX_SECONDS = 0.7;
 const SIT_SECONDS = 0.75;
 const TURN_SPEED = 6; // 1초에 도는 각도
 const CORNER = 0.3; // 이만큼 가까워지면 다음 지점으로 (모퉁이를 둥글게)
 const STILL_TIME = 1; // 처음 자세의 시각(초). 움직임 줄이기에서는 이 자세로 멈춰 있음 (승인 대기는 손을 든 순간)
-const FIRST_ACTION: Record<AgentStatus, Action> = { working: "type", waiting: "wave", ready: "look" };
 
-function headingTo([fromX, fromZ]: [number, number], [toX, toZ]: [number, number]) {
+export function headingTo([fromX, fromZ]: [number, number], [toX, toZ]: [number, number]) {
   return Math.atan2(toX - fromX, toZ - fromZ);
 }
 
@@ -236,14 +259,15 @@ function pickWeighted<T>(actor: Actor, items: T[], weightOf: (item: T) => number
   return items[items.length - 1];
 }
 
-export function createRoomMotion(roomId: string, agents: { name: string; status: AgentStatus }[]): RoomMotion {
-  const actors = agents.slice(0, SEATS.length).map(({ name, status }, index): Actor => {
-    const seat = SEATS[index];
+export function createRoomMotion(roomId: string, agents: { name: string; status: AgentStatus }[], map: RoomMap = OFFICE_MAP): RoomMotion {
+  const actors = agents.slice(0, map.seats.length).map(({ name, status }, index): Actor => {
+    const seat = map.seats[index];
+    const random = seededRandom(`${roomId}/${name}`);
     const actor: Actor = {
       index,
       status,
-      habit: HABITS[name] ?? DEFAULT_HABIT,
-      random: seededRandom(`${roomId}/${name}`),
+      habit: HABITS[name] ?? { tempo: 0.85 + random() * 0.35, speed: 1.05 + random() * 0.4, likes: [] }, // 버릇을 정해 두지 않은 캐릭터는 속도만 조금씩 다르게
+      random,
       x: seat.x,
       z: seat.z,
       heading: seat.heading,
@@ -251,11 +275,11 @@ export function createRoomMotion(roomId: string, agents: { name: string; status:
       sitAt: [seat.x, seat.z],
       chairOut: 0,
       atHome: true,
-      node: `seat${index}` as NodeId,
+      node: `seat${index}`,
       speed: 0,
       stride: 0,
       gait: 0,
-      action: FIRST_ACTION[status],
+      action: map.idle[status].first,
       actionTime: STILL_TIME,
       toward: undefined,
       lookYaw: angleBetween(seat.heading, VIEW_HEADING),
@@ -274,7 +298,7 @@ export function createRoomMotion(roomId: string, agents: { name: string; status:
     actor.pose = poseOf(actor);
     return actor;
   });
-  return { actors, taken: new Map() };
+  return { map, actors, taken: new Map() };
 }
 
 // 한 장면만큼 움직인다. statuses는 지금 화면에 보이는 상태 (바뀌면 하던 동작을 곧 끝내고 새 상태에 맞는 동작을 고름)
@@ -323,7 +347,7 @@ function advance(room: RoomMotion, actor: Actor, step: Step, seconds: number) {
     const goal = step.kind === "sit" ? 1 : 0;
     actor.sit = clamp(actor.sit + (goal ? 1 : -1) * (seconds / SIT_SECONDS), 0, 1);
     if (actor.atHome) actor.chairOut = 1 - smooth(actor.sit);
-    const [standX, standZ] = NODES[actor.node];
+    const [standX, standZ] = room.map.nodes[actor.node];
     actor.x = mixNumber(standX, actor.sitAt[0], smooth(actor.sit));
     actor.z = mixNumber(standZ, actor.sitAt[1], smooth(actor.sit));
     if (actor.sit === goal) finishStep(actor);
@@ -358,9 +382,9 @@ function turnTo(actor: Actor, heading: number, seconds: number) {
 }
 
 // 맡아 둔 길을 따라 걷는다. 몸이 갈 방향을 볼수록 빨라지고, 끝에서는 천천히 멈춘다
-function walkAlong(room: RoomMotion, actor: Actor, path: NodeId[], seconds: number): [number, number] {
+function walkAlong(room: RoomMotion, actor: Actor, path: string[], seconds: number): [number, number] {
   const last = path.length - 1;
-  const [goalX, goalZ] = NODES[path[actor.waypoint]];
+  const [goalX, goalZ] = room.map.nodes[path[actor.waypoint]];
   const distance = Math.hypot(goalX - actor.x, goalZ - actor.z);
 
   // 마지막 지점으로 들어가는 모퉁이는 좁게 돎 (책상 옆 좁은 길에서 몸이 책상에 닿지 않게)
@@ -385,15 +409,16 @@ function walkAlong(room: RoomMotion, actor: Actor, path: NodeId[], seconds: numb
   return [speed, turning];
 }
 
-function release(room: RoomMotion, actor: Actor, node: NodeId) {
+function release(room: RoomMotion, actor: Actor, node: string) {
   if (room.taken.get(node) === actor.index) room.taken.delete(node);
 }
 
 // 남이 맡지 않은 지점만 지나는 가장 짧은 길. 찾으면 지나갈 지점을 모두 맡는다
-function takePath(room: RoomMotion, actor: Actor, goal: NodeId): NodeId[] | null {
-  const free = (node: NodeId) => (room.taken.get(node) ?? actor.index) === actor.index;
-  const best = new Map<NodeId, { cost: number; path: NodeId[] }>([[actor.node, { cost: 0, path: [] }]]);
-  const open: NodeId[] = [actor.node];
+function takePath(room: RoomMotion, actor: Actor, goal: string): string[] | null {
+  const { nodes, links } = room.map;
+  const free = (node: string) => (room.taken.get(node) ?? actor.index) === actor.index;
+  const best = new Map<string, { cost: number; path: string[] }>([[actor.node, { cost: 0, path: [] }]]);
+  const open: string[] = [actor.node];
   while (open.length > 0) {
     open.sort((a, b) => best.get(a)!.cost - best.get(b)!.cost);
     const node = open.shift()!;
@@ -402,10 +427,10 @@ function takePath(room: RoomMotion, actor: Actor, goal: NodeId): NodeId[] | null
       for (const taken of path) room.taken.set(taken, actor.index);
       return path;
     }
-    for (const [a, b] of LINKS) {
+    for (const [a, b] of links) {
       const next = a === node ? b : b === node ? a : null;
-      if (!next || !free(next)) continue;
-      const nextCost = cost + Math.hypot(NODES[next][0] - NODES[node][0], NODES[next][1] - NODES[node][1]);
+      if (!next || !free(next) || (next.startsWith("seat") && next !== goal)) continue; // 남의 자리 앞은 지름길로 쓰지 않음
+      const nextCost = cost + Math.hypot(nodes[next][0] - nodes[node][0], nodes[next][1] - nodes[node][1]);
       if (nextCost >= (best.get(next)?.cost ?? Infinity)) continue;
       best.set(next, { cost: nextCost, path: [...path, next] });
       if (!open.includes(next)) open.push(next);
@@ -416,21 +441,22 @@ function takePath(room: RoomMotion, actor: Actor, goal: NodeId): NodeId[] | null
 
 // 지금 갈 수 있는 볼일 하나를 골라 길을 맡고 할 일 줄에 넣는다. 갈 곳이 없으면 false
 function planErrand(room: RoomMotion, actor: Actor): boolean {
-  const ids = ERRAND_IDS.filter((id) => {
-    const { host } = ERRANDS[id];
+  const { errands } = room.map;
+  const ids = Object.keys(errands).filter((id) => {
+    const { host } = errands[id];
     if (id === actor.node || room.taken.has(id)) return false;
     if (host === undefined) return true;
     const other = room.actors[host];
     return other && host !== actor.index && other.atHome && other.sit === 1 && other.guest === null && other.steps[0]?.kind !== "rise";
   });
   while (ids.length > 0) {
-    const id = pickWeighted(actor, ids, (item) => (actor.habit.likes.includes(item) ? LIKE_WEIGHT : 1) * (ERRANDS[item].host === undefined ? 1 : 1.5)); // 동료 찾아가기는 조금 더 자주
+    const id = pickWeighted(actor, ids, (item) => (actor.habit.likes.includes(item) ? LIKE_WEIGHT : 1) * (errands[item].host === undefined ? 1 : 1.5)); // 동료 찾아가기는 조금 더 자주
     const path = takePath(room, actor, id);
     if (!path) {
       ids.splice(ids.indexOf(id), 1);
       continue;
     }
-    const { heading, action, seconds, sitAt, host } = ERRANDS[id];
+    const { heading, action, seconds, sitAt, host } = errands[id];
     if (actor.sit > 0) actor.steps.push({ kind: "rise" });
     actor.steps.push({ kind: "walk", path }, { kind: "turn", heading });
     if (sitAt) actor.steps.push({ kind: "sit", at: sitAt });
@@ -451,7 +477,7 @@ function planDesk(room: RoomMotion, actor: Actor) {
   if (actor.guest !== null) {
     // 찾아온 동료와 얘기 (오는 중이면 하던 일을 계속)
     if (actor.guestHere) actor.steps.push({ kind: "act", action: "chat", seconds: 0.5, toward: actor.guest });
-    else actor.steps.push({ kind: "act", action: actor.status === "working" ? "type" : "read", seconds: 1 });
+    else actor.steps.push({ kind: "act", action: room.map.idle[actor.status].expecting, seconds: 1 });
     return;
   }
   if (actor.callFrom !== null) {
@@ -459,7 +485,7 @@ function planDesk(room: RoomMotion, actor: Actor) {
     actor.callFrom = null;
     return;
   }
-  const { choices, turns } = DESK[actor.status];
+  const { choices, turns } = room.map.idle[actor.status];
   if (actor.deskTurns <= 0 && planErrand(room, actor)) {
     actor.deskTurns = Math.round(turns[0] + (turns[1] - turns[0]) * actor.random());
     return;
@@ -470,8 +496,9 @@ function planDesk(room: RoomMotion, actor: Actor) {
     choices.filter((item) => item.action !== actor.action), // 같은 동작을 이어서 하지 않음
     (item) => item.weight * (actor.habit.likes.includes(item.action) ? LIKE_WEIGHT : 1),
   );
-  const others = room.actors.filter((other) => other !== actor);
-  const colleague = choice.action === "beckon" && others.length > 0 ? others[Math.floor(actor.random() * others.length)] : undefined;
+  const groupOf = (one: Actor) => room.map.seats[one.index].group;
+  const others = room.actors.filter((other) => other !== actor && groupOf(other) === groupOf(actor));
+  const colleague = (choice.action === "beckon" || choice.action === "chat") && others.length > 0 ? others[Math.floor(actor.random() * others.length)] : undefined;
   if (colleague?.atHome && colleague.guest === null) colleague.callFrom = actor.index;
   actor.steps.push({ kind: "act", action: choice.action, seconds: between(actor, choice.seconds), toward: colleague?.index });
 }
@@ -490,13 +517,13 @@ function leaveSpot(room: RoomMotion, actor: Actor) {
     release(room, actor, from);
     return;
   }
-  const path = takePath(room, actor, `seat${actor.index}` as NodeId);
+  const path = takePath(room, actor, `seat${actor.index}`);
   if (!path) {
     actor.steps.push({ kind: "act", action: "stand", seconds: 0.8 }, { kind: "leave" });
     return;
   }
   release(room, actor, from);
-  const seat = SEATS[actor.index];
+  const seat = room.map.seats[actor.index];
   actor.steps.push({ kind: "walk", path }, { kind: "turn", heading: seat.heading }, { kind: "sit", at: [seat.x, seat.z] });
 }
 

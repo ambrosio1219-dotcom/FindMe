@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
-import { ArrowLeft, Inbox, Paperclip, PenLine, RotateCw, Send } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, BookUser, Inbox, Paperclip, PenLine, RotateCw, Send } from "lucide-react";
 import { cn } from "cn";
 
 import { api } from "@/lib/api";
@@ -172,6 +173,13 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
           </Button>
           <Button size="sm" onClick={startCompose}>
             <PenLine aria-hidden="true" />새 메일
+          </Button>
+          {/* [추가 12/22] 주소록 관리 페이지(components/address-book.tsx)로 이동 */}
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin/address-book">
+              <BookUser aria-hidden="true" />
+              주소록
+            </Link>
           </Button>
         </div>
       </header>

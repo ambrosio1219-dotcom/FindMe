@@ -25,6 +25,7 @@ from spokes.launcher.inbox.adapter.inbound.api.v1.router.inbox_router import rea
 from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import router as persona_router
 from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import read_router as persona_read_router
 from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import public_router as persona_public_router
+from spokes.admin.user.adapter.inbound.api.v1.router.user_router import read_router as user_read_router
 # [수정 12/21] 로그인·로그아웃·로그인 확인·구글 로그인은 launcher/login으로 옮김. current_user·require_admin은 다른 라우터에도 걸어서 불러온다
 from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import router as login_router
 from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import read_router as login_read_router
@@ -127,6 +128,8 @@ app.include_router(persona_read_router, dependencies=[Depends(require_admin)])
 app.include_router(persona_router, dependencies=[Depends(require_frontend), Depends(require_admin)])
 # [추가 12/21] 손님 페이지용 공개 페르소나 GET /personas/public: 누구나 (공개한 줄만, 조회라 require_frontend 없음)
 app.include_router(persona_public_router)
+# [추가 12/22] 관리자 주소록 GET /users (admin/user/adapter/inbound/api/v1/router/user_router.py): 관리자만. Supabase users 표를 관리자 토큰으로 읽는다 (조회라 require_frontend 없음)
+app.include_router(user_read_router, dependencies=[Depends(require_admin)])
 
 
 # [수정 12/21] 로그인 /login·/logout(POST, require_frontend)과 /me·/auth/google·/auth/callback(GET): launcher/login/adapter/inbound/api/v1/router/login_router.py

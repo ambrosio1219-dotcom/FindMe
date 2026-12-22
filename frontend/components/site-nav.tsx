@@ -37,15 +37,17 @@ function ThemeToggle() {
 }
 
 const MENU = [
-  { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }] },
+  { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }, { path: "/lounge", label: "라운지" }] },
   { group: "데이터", items: [{ path: "/titanic", label: "🚢 타이타닉 데이터" }, { path: "/seoul-cctv", label: "📹 서울 CCTV" }] },
   // [수정 12/21] 페르소나 관리 페이지 추가 (관리자 사무실의 페르소나 관리자 캐릭터로도 들어감)
+  // [수정 12/22] 주소록 추가 (메일함의 [주소록] 버튼으로도 들어감). 라운지는 누구나 들어오는 페이지라 위 "페이지" 묶음에 둠
   {
     group: "관리자",
     adminOnly: true,
     items: [
       { path: "/admin", label: "관리자" },
       { path: "/admin/persona", label: "페르소나 관리" },
+      { path: "/admin/address-book", label: "주소록" },
     ],
   },
 ];
