@@ -92,7 +92,7 @@ export type Idle = {
 };
 
 // 상태별로 책상에서 하는 동작 (작업 중이 책상에 조금 더 오래 있음)
-const DESK: Record<AgentStatus, Idle> = {
+export const DESK: Record<AgentStatus, Idle> = {
   working: {
     choices: [
       { action: "type", weight: 5, seconds: [3, 5] },

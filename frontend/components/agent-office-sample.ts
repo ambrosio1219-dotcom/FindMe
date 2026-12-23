@@ -60,6 +60,8 @@ export const MAIL_MANAGER = "Ara";
 // [추가 12/21] 페르소나 관리자: 사주 등 손님을 맞는 페이지의 페르소나(이름·말투·소개)를 맡는다. 사무실에서 이 캐릭터를 누르면 페르소나 관리 페이지(/admin/persona)로 감
 export const PERSONA_MANAGER = "Miro";
 export const PERSONA_PATH = "/admin/persona";
+// [추가 12/23] 게이머: 매일 아침 듀엣(Claude Duet) 루틴이 메일로 보내는 "[개발 보고]"를 맡는다. 사무실에서 이 캐릭터를 누르면 메일함에서 가장 최근 보고가 열림
+export const GAMER = "Kai";
 
 export const ROOMS: Room[] = [
   {
@@ -119,7 +121,7 @@ export const ROOMS: Room[] = [
     name: "개발·QA팀",
     icon: FlaskConical,
     agents: [
-      { name: "Kai", role: "개발자", status: "working", note: "메일 보내기 API를 점검하고 있어요." },
+      { name: "Kai", role: "게이머", status: "working", note: "매일 아침 메일로 오는 개발 보고를 챙기고 있어요." },
       { name: "Nova", role: "테스터", status: "working", note: "회귀 테스트를 돌리고 있어요." },
       { name: "Ara", role: "메일 관리자", status: "ready", note: "다음 작업을 기다리고 있어요." },
     ],
@@ -169,7 +171,7 @@ export const ROOMS: Room[] = [
     icon: Construction,
     agents: [
       { name: "Theo", role: "운영 담당", status: "waiting", note: "알림 기준 변경 승인을 기다리고 있어요." },
-      { name: "Kai", role: "자동화 담당", status: "working", note: "매일 아침 점검 작업을 손보고 있어요." },
+      { name: "Kai", role: "게이머", status: "working", note: "매일 아침 점검 작업을 손보고 있어요." },
       { name: "Nova", role: "점검 담당", status: "ready", note: "다음 점검 시간을 기다리고 있어요." },
     ],
     approval: {

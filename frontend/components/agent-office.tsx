@@ -14,6 +14,7 @@ import {
   CircleCheck,
   Coffee,
   Drama,
+  Gamepad2,
   Hourglass,
   Keyboard,
   Mail,
@@ -38,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  GAMER,
   MAIL_MANAGER,
   PERSONA_MANAGER,
   PERSONA_PATH,
@@ -60,7 +62,8 @@ import {
 // [추가 12/21] 가운데 3D는 5개 팀 사무실을 한 장면에 십자로 놓음. 처음엔 전체 라운지(all)로 5팀을 다 보여 주고,
 //   팀(목록 카드·3D 방·팀 배지)을 누르면 그 팀으로 확대(focus), 라운지 카드나 아래 "라운지" 버튼으로 전체 보기로 돌아옴
 
-type View = "office" | "mail";
+// [추가 12/23] report = 게이머(Kai)를 눌러 연 메일함. 가장 최근 "[개발 보고]" 메일이 바로 열린다
+type View = "office" | "mail" | "report";
 
 // [수정 12/22] 상태마다 글자·아이콘·색을 한 벌로 (3D 이름표와 오른쪽 상세 카드가 StatusBadge로 같이 씀)
 const STATUS: Record<AgentStatus, { label: string; icon: LucideIcon; className: string }> = {
@@ -137,9 +140,11 @@ export function AgentOffice() {
   return (
     <div className="flex-1 bg-muted/70 p-3 font-sans md:p-4">
       <div className="mx-auto grid w-full max-w-[1600px] gap-3 lg:grid-cols-[16rem_minmax(0,1fr)] xl:h-[calc(100svh-6rem)] xl:min-h-[680px] xl:grid-cols-[3.5rem_16rem_minmax(0,1fr)_19rem]">
-        <IconRail view={view} onChange={setView} />
-        {view === "mail" ? (
+        <IconRail view={view === "office" ? "office" : "mail"} onChange={setView} />
+        {view !== "office" ? (
           <MailInbox
+            key={view}
+            openReport={view === "report"}
             manager={MAIL_MANAGER_AGENT && <ManagerChip agent={MAIL_MANAGER_AGENT} title="메일 관리자" />}
             onBack={() => setView("office")}
             className="lg:col-span-2 xl:col-span-3"
@@ -159,6 +164,7 @@ export function AgentOffice() {
               onSelectRoom={focusRoom}
               onShowAll={showAll}
               onOpenMail={() => setView("mail")}
+              onOpenReport={() => setView("report")}
             />
             <RoomPanel room={room} />
           </>
@@ -338,19 +344,22 @@ function OfficeScene({
   onSelectRoom,
   onShowAll,
   onOpenMail,
+  onOpenReport,
 }: {
   room: Room;
   mode: SceneMode;
   onSelectRoom: (id: string) => void;
   onShowAll: () => void;
   onOpenMail: () => void;
+  onOpenReport: () => void;
 }) {
   const router = useRouter();
   const leader = room.agents[0];
   const all = mode === "all";
-  // 누를 수 있는 캐릭터: 페르소나 관리자는 페르소나 관리 페이지로, 메일 관리자는 메일함으로 ([추가 12/22])
+  // 누를 수 있는 캐릭터: 페르소나 관리자는 페르소나 관리 페이지로, 메일 관리자는 메일함으로 ([추가 12/22]), 게이머는 최근 개발 보고로 ([추가 12/23])
   const clickActionOf = (agent: Agent) => {
     if (agent.name === PERSONA_MANAGER) return () => router.push(PERSONA_PATH);
+    if (agent.name === GAMER) return onOpenReport;
     return agent.name === MAIL_MANAGER ? onOpenMail : undefined;
   };
 
@@ -383,7 +392,7 @@ function OfficeScene({
             mode={mode}
             onSelectRoom={onSelectRoom}
             renderAgentLabel={(agent, index) => (
-              <AgentLabel agent={agent} number={index + 1} selected={agent === leader} onOpenMail={onOpenMail} />
+              <AgentLabel agent={agent} number={index + 1} selected={agent === leader} onClick={clickActionOf(agent)} />
             )}
             renderRoomBadge={(item, index) => (
               <RoomBadge room={item} index={index} selected={item.id === room.id} onSelect={() => onSelectRoom(item.id)} />
@@ -470,14 +479,16 @@ function StatusBadge({ status }: { status: AgentStatus }) {
 
 // [수정 12/21] 3D 캐릭터 머리 위에 붙는 이름표 (예전 점선 원 카드 대신)
 // [수정 12/22] selected = 오른쪽 상세에 나오는 담당 에이전트. 파란 테두리와 큰 글자로 더 또렷하게 보여 줌
-function AgentLabel({ agent, number, selected, onOpenMail }: { agent: Agent; number: number; selected: boolean; onOpenMail: () => void }) {
+// [수정 12/23] onClick = 3D 캐릭터를 눌렀을 때와 같은 동작 (누를 수 없는 캐릭터면 undefined)
+function AgentLabel({ agent, number, selected, onClick }: { agent: Agent; number: number; selected: boolean; onClick: (() => void) | undefined }) {
   const persona = agent.name === PERSONA_MANAGER;
   const mail = agent.name === MAIL_MANAGER;
+  const gamer = agent.name === GAMER;
   const className = cn(
     "flex flex-col items-center gap-1 rounded-xl border bg-background/90 px-2 py-1 text-[11px] leading-tight whitespace-nowrap shadow-sm",
     agent.status === "waiting" && "border-amber-400",
     selected && "border-link bg-background px-2.5 py-1.5 text-xs shadow-md ring-2 ring-link/40",
-    (persona || mail) && "pointer-events-auto transition-colors hover:bg-muted",
+    onClick && "pointer-events-auto transition-colors hover:bg-muted",
   );
   const content = (
     <>
@@ -491,15 +502,22 @@ function AgentLabel({ agent, number, selected, onOpenMail }: { agent: Agent; num
           </>
         )}
         {persona && <Drama className="size-3 text-link" aria-hidden="true" />}
+        {gamer && (
+          <>
+            <Gamepad2 className="size-3 text-link" aria-hidden="true" />
+            <span className="sr-only">게이머</span>
+          </>
+        )}
       </span>
       <StatusBadge status={agent.status} />
       {persona && <span className="text-link">페르소나 관리 →</span>}
       {mail && <span className="text-link">메일함 열기 →</span>}
+      {gamer && <span className="text-link">최근 보고 보기 →</span>}
     </>
   );
 
   // [추가 12/21] 페르소나 관리자 이름표는 페르소나 관리 페이지로 가는 링크 (키보드로도 갈 수 있게. 3D 캐릭터 누르기와 같은 곳)
-  // [추가 12/22] 메일 관리자 이름표는 메일함을 여는 버튼 (메일함은 주소가 없는 같은 페이지 화면이라 링크 대신 버튼)
+  // [추가 12/22] 메일 관리자·게이머 이름표는 메일함을 여는 버튼 (메일함은 주소가 없는 같은 페이지 화면이라 링크 대신 버튼)
   if (persona) {
     return (
       <Link href={PERSONA_PATH} className={className}>
@@ -507,8 +525,8 @@ function AgentLabel({ agent, number, selected, onOpenMail }: { agent: Agent; num
       </Link>
     );
   }
-  return mail ? (
-    <button type="button" onClick={onOpenMail} className={className}>
+  return onClick ? (
+    <button type="button" onClick={onClick} className={className}>
       {content}
     </button>
   ) : (

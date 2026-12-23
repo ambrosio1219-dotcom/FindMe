@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, BookUser, Inbox, Paperclip, PenLine, RotateCw, Send } from "lucide-react";
@@ -51,6 +51,9 @@ type InboxThreadDetail = {
 type ThreadReadResult = { read: boolean };
 type MailResult = { sent: boolean };
 
+// [추가 12/23] 개발 보고 메일의 제목 앞부분. 매일 아침 보고를 보내는 듀엣(Claude Duet) 루틴에 적은 제목과 같아야 한다
+const REPORT_SUBJECT = "[개발 보고]";
+
 const TIME_FORMAT = new Intl.DateTimeFormat("ko-KR", {
   month: "short",
   day: "numeric",
@@ -72,7 +75,18 @@ function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
 }
 
-export function MailInbox({ manager, onBack, className }: { manager: ReactNode; onBack: () => void; className?: string }) {
+// [추가 12/23] openReport = 게이머를 눌러 들어옴. 목록이 오면 가장 최근 개발 보고를 바로 연다
+export function MailInbox({
+  manager,
+  openReport,
+  onBack,
+  className,
+}: {
+  manager: ReactNode;
+  openReport: boolean;
+  onBack: () => void;
+  className?: string;
+}) {
   const [listKey, setListKey] = useState(0);
   const [list, setList] = useState<InboxThreadList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -82,6 +96,17 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
   const [detailError, setDetailError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const latestThread = useRef<string | null>(null); // 빠르게 다른 메일을 누르면 늦게 온 앞 응답은 버린다
+  const box = useRef<HTMLElement>(null);
+  const reportOpened = useRef(false); // 보고는 들어올 때 한 번만 연다 (새로고침이나 읽음 표시 뒤에 다시 열지 않게)
+
+  const openLatestReport = useEffectEvent((threads: InboxThread[]) => {
+    if (!openReport || reportOpened.current) return;
+    reportOpened.current = true;
+    box.current?.scrollIntoView(); // 휴대폰에서 아래로 내려와 게이머를 눌러도 메일함 맨 위부터 보이게
+    const report = threads.find((thread) => thread.subject?.startsWith(REPORT_SUBJECT)); // 목록은 최근 것부터 온다
+    if (report) void openThread(report);
+    else setNotice(`최근 메일에 개발 보고가 없어요. 제목이 "${REPORT_SUBJECT}"로 시작하는 메일이 오면 여기서 바로 열려요.`);
+  });
 
   useEffect(() => {
     let active = true;
@@ -90,6 +115,7 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
         if (!active) return;
         setList(data);
         setListError(null);
+        openLatestReport(data.threads);
       })
       .catch((error: unknown) => {
         if (active) setListError(messageOf(error));
@@ -156,7 +182,11 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
   }
 
   return (
-    <section aria-label="메일함" className={cn("flex min-h-0 flex-col gap-3 rounded-2xl border bg-background p-3 shadow-sm", className)}>
+    <section
+      ref={box}
+      aria-label="메일함"
+      className={cn("flex min-h-0 scroll-mt-4 flex-col gap-3 rounded-2xl border bg-background p-3 shadow-sm", className)}
+    >
       <header className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="사무실로 돌아가기">
           <ArrowLeft aria-hidden="true" />
@@ -192,7 +222,8 @@ export function MailInbox({ manager, onBack, className }: { manager: ReactNode; 
 
       <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[20rem_minmax(0,1fr)]">
         <ThreadList list={list} error={listError} selectedId={selectedId} onOpen={openThread} />
-        <div className="min-h-[24rem] overflow-y-auto rounded-xl border bg-background p-4">
+        {/* [추가 12/23] 휴대폰은 한 줄로 쌓여서, 보고를 보러 왔을 때는 메일을 긴 목록보다 위에 둔다 */}
+        <div className={cn("min-h-[24rem] overflow-y-auto rounded-xl border bg-background p-4", openReport && "max-md:order-first")}>
           {mode === "compose" ? (
             <ComposeForm onSent={afterCompose} onCancel={() => setMode("read")} />
           ) : detailError ? (

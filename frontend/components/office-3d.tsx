@@ -18,14 +18,15 @@ import { SEATS, createRoomMotion, legAngles, standing, stepRoom, type Actor, typ
 //   drei Html은 이름표마다 React 루트를 따로 만들어서, 개발 모드(StrictMode)에서 루트가 겹쳐 이름표가 사라져 쓰지 않음
 // [추가 12/21] clickActionOf가 동작을 돌려주는 에이전트(페르소나 관리자·메일 관리자)는 캐릭터를 누를 수 있다 (올리면 손가락 커서·살짝 커짐)
 // [수정 12/22] 라운지(components/lounge-3d.tsx)도 같은 캐릭터를 써서 Worker·Plant·LabelTracker·fitView 등을 내보낸다
+// [수정 12/23] 작업장(components/workshop-3d.tsx)도 같은 의자·책상을 써서 Chair·Desk와 테두리 색을 내보낸다
 // [수정 12/21] 5개 팀 사무실을 한 장면(캔버스 하나)에 십자로 놓고, 보기 방식(mode)에 따라 카메라만 옮긴다 (안티그래비티 명세 all-five-teams-3d-spec.md)
 //   all(전체 라운지) = 5팀이 다 보이게 줌 + 방마다 팀 배지 하나 · focus(한 팀) = 고른 팀으로 줌 + 그 팀 에이전트 이름표 3개
 //   다른 팀 방을 누르면(또는 배지를 누르면) 그 팀으로 옮겨 간다. 페르소나 관리자 캐릭터는 focus로 보는 팀에서만 누를 수 있다
 
 export type SceneMode = "all" | "focus";
 export type Vec3 = [number, number, number];
-// hairStyle이 없으면 자리 번호로 정하고, headwear는 머리에 씌울 장식 (라운지 캐릭터)
-export type Look = { hair: string; shirt: string; hairStyle?: number; headwear?: ReactNode };
+// hairStyle이 없으면 자리 번호로 정하고, headwear는 머리에 씌울 장식 (라운지 캐릭터), hand는 손 색 (작업장 로봇. 없으면 살색)
+export type Look = { hair: string; shirt: string; hairStyle?: number; headwear?: ReactNode; hand?: string };
 
 // 에이전트 이름별 머리카락·옷 색 (agent-office.tsx AGENT_COLORS와 같은 계열)
 const LOOKS: Record<string, Look> = {
@@ -65,8 +66,8 @@ const CAMPUS_OFFSETS: Record<string, Vec3> = {
 const ROOM_HALF = 4.75; // 바닥 한 변의 절반
 const CONTENT_TOP = 2.3; // 카메라를 맞출 때 볼 높이 (화이트보드 위 끝쯤)
 const BADGE_HEIGHT = 2.9; // 전체 보기에서 팀 배지 아래쪽 끝을 붙일 높이 (방 가운데 위)
-const SELECTED_OUTLINE = "#4493f8"; // 왼쪽 목록의 선택 테두리(text-link)와 같은 파랑
-const HOVER_OUTLINE = "#93c5fd";
+export const SELECTED_OUTLINE = "#4493f8"; // 왼쪽 목록의 선택 테두리(text-link)와 같은 파랑
+export const HOVER_OUTLINE = "#93c5fd";
 
 // 카메라는 늘 같은 방향(오른쪽 앞 위)에서 본다. 정사영이라 거리는 보이는 크기와 상관없고, 화면 크기는 zoom으로 정한다
 export const VIEW_OFFSET = new Vector3(30, 27, 30);
@@ -513,7 +514,7 @@ export function Plant({ position }: { position: Vec3 }) {
 }
 
 // [수정 12/22] 캐릭터가 일어나면 뒤로 빠지고, 앉으면 다시 들어간다
-function Chair({ actor }: { actor: Actor }) {
+export function Chair({ actor }: { actor: Actor }) {
   const chair = useRef<Group>(null);
 
   useFrame(() => {
@@ -542,7 +543,7 @@ function Chair({ actor }: { actor: Actor }) {
 }
 
 // 캐릭터 앞 책상: 작업 중인 캐릭터가 자리에 있으면 모니터 화면이 은은하게 깜빡이고, 책상 앞쪽에 작업 표시가 뜬다
-function Desk({ actor, working, phase }: { actor: Actor; working: boolean; phase: number }) {
+export function Desk({ actor, working, phase }: { actor: Actor; working: boolean; phase: number }) {
   const screen = useRef<MeshStandardMaterial>(null);
 
   useFrame((state) => {
@@ -697,10 +698,10 @@ function Character({ actor, look, phase }: { actor: Actor; look: Look; phase: nu
           <meshStandardMaterial color={look.shirt} roughness={0.7} />
         </mesh>
         <group ref={leftArm} position={[-0.31, 1.0, 0]}>
-          <Arm color={look.shirt} />
+          <Arm color={look.shirt} hand={look.hand} />
         </group>
         <group ref={rightArm} position={[0.31, 1.0, 0]}>
-          <Arm color={look.shirt} />
+          <Arm color={look.shirt} hand={look.hand} />
         </group>
 
         <group ref={head} position={[0, 1.38, 0]}>
@@ -757,7 +758,7 @@ function AlertMark({ phase }: { phase: number }) {
 }
 
 // 팔: 어깨(원점)에서 아래로 늘어진 소매와 손
-function Arm({ color }: { color: string }) {
+function Arm({ color, hand = SKIN }: { color: string; hand?: string }) {
   return (
     <>
       <mesh position={[0, -0.2, 0]} castShadow>
@@ -766,7 +767,7 @@ function Arm({ color }: { color: string }) {
       </mesh>
       <mesh position={[0, -0.4, 0]}>
         <sphereGeometry args={[0.075, 12, 12]} />
-        <meshStandardMaterial color={SKIN} roughness={0.6} />
+        <meshStandardMaterial color={hand} roughness={0.6} />
       </mesh>
     </>
   );

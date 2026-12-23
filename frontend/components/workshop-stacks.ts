@@ -1,4 +1,4 @@
-// [추가 12/23] 라운지에서 고르는 기술 스택 18개. 스택을 고르면 그 분야의 역할을 맡고, 작업장에서 AI 3명이 나머지 역할을 채운다
+// [추가 12/23] 라운지에서 고르는 기술 스택 18개. 스택을 고르면 그 분야의 역할을 맡고, 작업장에서 AI가 나머지 자리를 채운다
 // StackId는 백엔드 backend/spokes/workspace/workshop/domain/constants/workshop_stack.py와 같게 맞춘다 (목록에 없는 스택은 422)
 // STACK_GROUPS의 순서와 인원은 components/lounge-map.ts CIRCLES(카펫)와 같다. 스택을 더하면 그 파일의 자리도 늘린다
 
@@ -80,8 +80,8 @@ export function stackOf(id: StackId): Stack {
   return STACKS.find((stack) => stack.id === id)!;
 }
 
-// 스택을 고른 사람이 맡는 역할과, AI가 채우는 나머지 세 역할
-export function teamRoles(id: StackId): { mine: Role; ai: Role[] } {
+// 스택을 고른 사람이 맡는 역할. AI가 맡는 역할은 workshop-rooms.ts occupantsOf가 정한다
+export function teamRoles(id: StackId): { mine: Role } {
   const { role } = stackOf(id).group;
-  return { mine: ROLES.find(({ code }) => code === role)!, ai: ROLES.filter(({ code }) => code !== role) };
+  return { mine: ROLES.find(({ code }) => code === role)! };
 }
