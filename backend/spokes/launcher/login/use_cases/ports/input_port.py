@@ -2,11 +2,19 @@
 # 구현은 use_cases/interactors/login_interactor.py에 있다
 from abc import ABC, abstractmethod
 
-from ..dtos.login_dto import Credentials, LoginUser
+from ..dtos.login_dto import CodeCredentials, CodeRequest, Credentials, LoginUser
 
 
 class LoginFailedError(Exception):
-    """이메일 또는 비밀번호가 틀림"""
+    """이메일 또는 비밀번호(메일로 받은 코드)가 틀림"""
+
+
+class CodeSendError(Exception):
+    """로그인 코드 메일을 보내지 못함 (Supabase에 메일 서버(SMTP)를 연결하지 않았을 때 등)"""
+
+
+class CodeNotAllowedError(Exception):
+    """이미 구글을 연결한 계정이라 코드로는 들어올 수 없음"""
 
 
 class SessionExpiredError(Exception):
@@ -31,6 +39,16 @@ class InputPort(ABC):
     # 이메일·비밀번호 로그인 → (토큰, 수명(초), 사용자). 틀리면 LoginFailedError
     @abstractmethod
     async def login(self, credentials: Credentials) -> tuple[str, int, LoginUser]:
+        ...
+
+    # [추가 12/23] 최초 로그인: 등록된 이메일로 6자리 코드를 보낸다. 보내지 못하면 CodeSendError
+    @abstractmethod
+    async def send_login_code(self, request: CodeRequest) -> None:
+        ...
+
+    # 메일로 받은 코드로 로그인 → (토큰, 수명(초), 사용자). 틀리면 LoginFailedError, 이미 구글을 연결했으면 CodeNotAllowedError
+    @abstractmethod
+    async def login_with_code(self, credentials: CodeCredentials) -> tuple[str, int, LoginUser]:
         ...
 
     # 쿠키의 토큰으로 로그인한 사용자. 만료됐으면 SessionExpiredError

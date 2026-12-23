@@ -6,8 +6,16 @@ import hashlib
 import os
 import secrets
 
-from ..dtos.login_dto import Credentials, LoginUser
-from ..ports.input_port import GoogleLinkError, InputPort, LoginFailedError, LogoutFailedError, SessionExpiredError
+from ..dtos.login_dto import CodeCredentials, CodeRequest, Credentials, LoginUser
+from ..ports.input_port import (
+    CodeNotAllowedError,
+    CodeSendError,
+    GoogleLinkError,
+    InputPort,
+    LoginFailedError,
+    LogoutFailedError,
+    SessionExpiredError,
+)
 from ..ports.output_port import OutputPort
 
 
@@ -38,6 +46,22 @@ class LoginInteractor(InputPort):
         if session is None:
             raise LoginFailedError()
         return session["access_token"], session["expires_in"], self.login_user(session["user"]["email"])
+
+    # [추가 12/23] 최초 로그인: 등록된 이메일로 6자리 코드를 받아 비밀번호 없이 들어온다. 들어온 뒤 라운지에서 구글을 연결하면 그다음부터는 구글로 로그인한다
+    async def send_login_code(self, request: CodeRequest) -> None:
+        if not await self.auth_gateway.send_code(request.email):
+            raise CodeSendError()
+
+    async def login_with_code(self, credentials: CodeCredentials) -> tuple[str, int, LoginUser]:
+        session = await self.auth_gateway.verify_code(credentials.email, credentials.code)
+        if session is None:
+            raise LoginFailedError()
+        token = session["access_token"]
+        # 6자리는 여러 번 찍어 맞힐 수 있어서, 구글을 연결한 계정(관리자 포함)에는 코드가 맞아도 들여보내지 않고 방금 생긴 세션을 끝낸다
+        if self.google_linked(await self.current_user(token)):
+            await self.logout(token)
+            raise CodeNotAllowedError()
+        return token, session["expires_in"], self.login_user(session["user"]["email"])
 
     # 쿠키의 토큰으로 로그인한 사용자 (Supabase 사용자 정보. 다른 모듈은 email만 쓴다)
     async def current_user(self, token: str) -> dict:

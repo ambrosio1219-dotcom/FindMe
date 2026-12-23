@@ -291,3 +291,75 @@ def test_google_login_forgets_unfinished_link(client, monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     client.cookies.set(GOOGLE_LINK, "1")
     assert deleted(client.get("/auth/google", params={"origin": ORIGIN}), GOOGLE_LINK)
+
+
+# [추가 12/23] 최초 로그인 /login/code·/login/code/verify: 등록된 이메일로 6자리 코드를 받아 비밀번호 없이 로그인 (화면: 로그인의 "최초 로그인")
+def fake_code_login(monkeypatch, providers: list[str]) -> list:
+    # 코드는 맞고, 로그인한 계정에 연결된 로그인 방법은 providers
+    asked = []
+    user = {"email": "member@example.com", "identities": [{"provider": provider} for provider in providers]}
+
+    async def auth_request(method, path, *, token=None, body=None):
+        asked.append((method, path, token, body))
+        return FakeResult(True, user if path == "user" else {"access_token": "access-from-code", "expires_in": 3600, "refresh_token": "secret", "user": user})
+
+    monkeypatch.setattr(supabase_auth_gateway, "auth_request", auth_request)
+    return asked
+
+
+@pytest.mark.parametrize("ok, reply, status_code", [
+    (True, {}, 200),
+    (False, {"error_code": "otp_disabled"}, 422),  # 등록되지 않은 이메일: 누가 등록돼 있는지 모르게 똑같이 답한다
+])
+def test_send_code_answers_the_same(client, monkeypatch, ok, reply, status_code):
+    asked = fake_auth(monkeypatch, ok=ok, reply=reply, status_code=status_code)
+    response = client.post("/login/code", json={"email": "member@example.com"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 200 and response.json() == {"sent": True}
+    assert asked == [("POST", "otp", None, {"email": "member@example.com", "create_user": False})]  # 새 계정은 만들지 않는다
+    assert "set-cookie" not in response.headers
+
+
+def test_send_code_failure_hides_reason(client, monkeypatch):
+    # 메일 서버(SMTP)를 연결하지 않아 팀원에게 보낼 수 없을 때: 보냈다고 하지 않고, 이유는 서버 로그에만 남긴다
+    fake_auth(monkeypatch, ok=False, reply={"error_code": "email_address_not_authorized"}, status_code=400)
+    response = client.post("/login/code", json={"email": "member@example.com"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 502 and "authorized" not in response.text
+
+
+def test_code_login_sets_cookie(client, monkeypatch):
+    asked = fake_code_login(monkeypatch, providers=["email"])
+    response = client.post("/login/code/verify", json={"email": "member@example.com", "code": "012345"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 200 and response.json() == {"email": "member@example.com", "is_admin": False}
+    assert asked[0] == ("POST", "verify", None, {"type": "email", "email": "member@example.com", "token": "012345"})
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{COOKIE}=access-from-code") and "HttpOnly" in cookie and "Max-Age=3600" in cookie
+
+
+def test_code_login_wrong_code(client, monkeypatch):
+    fake_auth(monkeypatch, ok=False, reply={"error_code": "otp_expired"}, status_code=403)
+    response = client.post("/login/code/verify", json={"email": "member@example.com", "code": "000000"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 401 and "코드" in response.json()["detail"]
+    assert "set-cookie" not in response.headers
+
+
+def test_code_login_closed_after_google_link(client, monkeypatch):
+    # 구글을 연결한 계정은 코드가 맞아도 들여보내지 않고, 방금 생긴 세션을 끝낸다
+    asked = fake_code_login(monkeypatch, providers=["email", "google"])
+    response = client.post("/login/code/verify", json={"email": "member@example.com", "code": "012345"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 409 and "Google" in response.json()["detail"]
+    assert "set-cookie" not in response.headers
+    assert asked[-1] == ("POST", "logout?scope=local", "access-from-code", None)
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/login/code", {"email": "not-an-email"}),
+    ("/login/code/verify", {"email": "member@example.com", "code": "12345"}),
+    ("/login/code/verify", {"email": "member@example.com", "code": "1234567"}),
+    ("/login/code/verify", {"email": "member@example.com", "code": "12a456"}),
+    ("/login/code/verify", {"email": "not-an-email", "code": "123456"}),
+])
+def test_code_login_checks_input_and_origin(client, monkeypatch, path, body):
+    asked = fake_auth(monkeypatch, ok=True, reply={})
+    assert client.post(path, json=body, headers={"Origin": ORIGIN}).status_code == 422
+    assert client.post(path, json={"email": "member@example.com", "code": "123456"}).status_code == 403
+    assert asked == []

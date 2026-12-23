@@ -24,9 +24,10 @@ import { Input } from "@/components/ui/input";
 
 export function LoginForm({
   onLogin,
+  onFirstLogin,
   className,
   ...props
-}: React.ComponentProps<"div"> & { onLogin: (user: User) => void }) {
+}: React.ComponentProps<"div"> & { onLogin: (user: User) => void; onFirstLogin: () => void }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -108,6 +109,10 @@ export function LoginForm({
                 {/* 구글까지 갔다 와야 해서 router.push가 아닌 전체 페이지 이동 */}
                 <Button variant="outline" type="button" onClick={startGoogleLogin}>
                   Google로 로그인
+                </Button>
+                {/* [추가 12/23] 비밀번호 없이 이메일로 받은 코드로 처음 들어옴 (components/login-code-form.tsx) */}
+                <Button variant="outline" type="button" onClick={onFirstLogin}>
+                  최초 로그인 (이메일로 코드 받기)
                 </Button>
                 <FieldDescription className="text-center">
                   계정이 없으신가요? <a href="#" className="text-link">회원가입</a>

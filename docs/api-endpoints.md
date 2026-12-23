@@ -5,6 +5,8 @@ FindMe 백엔드(`backend/`) API 목록이다. 공통 규칙은 루트의 `AGENT
 | 경로 | 하는 일 | Supabase 호출 |
 |---|---|---|
 | `POST /login` | 이메일·비밀번호 로그인, 토큰을 httpOnly 쿠키로 설정, 본문은 이메일과 관리자 여부 | `/auth/v1/token` |
+| `POST /login/code` | 최초 로그인(화면: 로그인의 "최초 로그인" → `frontend/components/login-code-form.tsx`): 본문 `{email}` → 등록된 이메일로 6자리 로그인 코드를 메일로 보냄, 본문 `{sent}`. 새 계정은 만들지 않고(`create_user: false`), 등록되지 않은 이메일이어도 똑같이 `{sent: true}`(누가 등록돼 있는지 알려 주지 않음). 같은 이메일은 60초에 한 번(429). 메일을 보내지 못하면 502(이유는 서버 로그에만), 형식이 틀리면 422. 누구나 + `require_frontend`. Supabase 대시보드 Authentication에서 메일 서버(SMTP, Resend)를 연결하고(기본 메일은 프로젝트 관리자에게만 감) "Magic link or OTP" 메일 문구에 `{{ .Token }}`을 넣고 Email OTP length를 6으로 두어야 함 | `/auth/v1/otp` |
+| `POST /login/code/verify` | 최초 로그인 코드 확인: 본문 `{email, code(숫자 6자리)}` → `/login`과 같은 쿠키와 본문(`{email, is_admin}`). 틀리거나 시간이 지났으면 401. 구글을 연결한 계정(관리자 포함)은 코드가 맞아도 세션을 끝내고 409(6자리는 찍어 맞힐 수 있어서 연결하기 전까지만 씀). 형식이 틀리면 422. 누구나 + `require_frontend` | `/auth/v1/verify`, `/auth/v1/user`, (409일 때 `/auth/v1/logout`) |
 | `GET /me` | 쿠키 토큰으로 로그인 사용자와 관리자 여부 확인 | `/auth/v1/user` |
 | `POST /logout` | 세션 종료, 쿠키 삭제 | `/auth/v1/logout` |
 | `GET /auth/google?origin=` | 구글 간편 로그인 시작: `origin`(프론트 주소, `FRONTEND_ORIGINS`에 없으면 400)으로 돌아오도록 Supabase 구글 로그인으로 302. PKCE 확인값은 httpOnly 쿠키 `naebiseo_google_verifier`(10분)에만 두고 Supabase에는 해시만 보냄. `prompt=select_account`로 구글 계정 선택 창을 매번 띄움. 로그인 화면 "Google로 로그인" 버튼이 페이지 이동으로 부름 | `/auth/v1/authorize` (브라우저 이동) |

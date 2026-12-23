@@ -10,6 +10,16 @@ class OutputPort(ABC):
     async def sign_in(self, credentials: dict) -> dict | None:
         ...
 
+    # [추가 12/23] 로그인 코드를 메일로 보냈으면 True. 등록되지 않은 이메일이면 보내지 않고 True (누가 등록돼 있는지 알려 주지 않는다)
+    @abstractmethod
+    async def send_code(self, email: str) -> bool:
+        ...
+
+    # 메일로 받은 코드 → 로그인 세션. 틀리거나 시간이 지났으면 None
+    @abstractmethod
+    async def verify_code(self, email: str, code: str) -> dict | None:
+        ...
+
     # 토큰의 사용자 정보. 만료됐으면 None
     @abstractmethod
     async def read_user(self, token: str) -> dict | None:

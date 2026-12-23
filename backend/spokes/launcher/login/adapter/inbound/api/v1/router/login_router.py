@@ -1,16 +1,33 @@
 # [수정 12/21] 로그인 라우터(입력 어댑터) = 로그인·로그아웃·로그인 확인·구글 간편 로그인 (main.py에서 옮김, 주소와 쿠키 이름은 그대로)
 # 입력 확인과 쿠키 넣고 빼기만 하고, 규칙은 LoginInteractor, Supabase 호출은 SupabaseAuthGateway에 맡긴다
 # [수정 12/22] controller/login_controller.py에서 옮김. 라우터가 인터랙터에 Supabase 인증(출력 어댑터)을 끼워 조립한다
-# 상태를 바꾸는 POST(/login·/logout·/auth/google/link)는 router(main.py가 require_frontend를 건다), 나머지 GET은 read_router
+# 상태를 바꾸는 POST(/login·/login/code·/login/code/verify·/logout·/auth/google/link)는 router(main.py가 require_frontend를 건다), 나머지 GET은 read_router
 # current_user·require_admin은 다른 모듈 라우터에도 거는 확인이라 main.py가 여기서 불러가 쓴다
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
 from fastapi.responses import RedirectResponse
 
 from frontend_origins import FRONTEND_ORIGINS
 
-from ......use_cases.dtos.login_dto import Credentials, GoogleLinkStart, GoogleLinkStatus, LoginUser, LogoutResult
+from ......use_cases.dtos.login_dto import (
+    CodeCredentials,
+    CodeRequest,
+    CodeResult,
+    Credentials,
+    GoogleLinkStart,
+    GoogleLinkStatus,
+    LoginUser,
+    LogoutResult,
+)
 from ......use_cases.interactors.login_interactor import LoginInteractor, is_admin
-from ......use_cases.ports.input_port import GoogleLinkError, InputPort, LoginFailedError, LogoutFailedError, SessionExpiredError
+from ......use_cases.ports.input_port import (
+    CodeNotAllowedError,
+    CodeSendError,
+    GoogleLinkError,
+    InputPort,
+    LoginFailedError,
+    LogoutFailedError,
+    SessionExpiredError,
+)
 from .....outbound.gateway.supabase_auth_gateway import SupabaseAuthGateway
 
 router = APIRouter()
@@ -48,6 +65,28 @@ async def login(data: Credentials, response: Response) -> LoginUser:
         token, lifetime, user = await login_service.login(data)
     except LoginFailedError as error:
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.") from error
+    set_login_cookie(response, token, lifetime)
+    return user
+
+
+# [추가 12/23] 최초 로그인 (화면 frontend/components/login-code-form.tsx): 등록된 이메일로 6자리 코드를 받아 비밀번호 없이 들어온다
+@router.post("/login/code", response_model=CodeResult)
+async def send_login_code(data: CodeRequest) -> CodeResult:
+    try:
+        await login_service.send_login_code(data)
+    except CodeSendError as error:
+        raise HTTPException(502, "코드를 보내지 못했어요. 잠시 후 다시 시도하세요.") from error
+    return CodeResult(sent=True)
+
+
+@router.post("/login/code/verify", response_model=LoginUser)
+async def login_with_code(data: CodeCredentials, response: Response) -> LoginUser:
+    try:
+        token, lifetime, user = await login_service.login_with_code(data)
+    except LoginFailedError as error:
+        raise HTTPException(401, "코드가 맞지 않거나 시간이 지났어요. 다시 확인해 주세요.") from error
+    except CodeNotAllowedError as error:
+        raise HTTPException(409, "이미 Google 계정을 연결한 계정이에요. 돌아가서 \"Google로 로그인\"을 눌러 주세요.") from error
     set_login_cookie(response, token, lifetime)
     return user
 

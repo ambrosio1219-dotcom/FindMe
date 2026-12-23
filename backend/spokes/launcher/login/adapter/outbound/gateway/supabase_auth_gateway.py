@@ -58,6 +58,18 @@ class SupabaseAuthGateway(OutputPort):
         result = await auth_request("POST", "token?grant_type=password", body=credentials)
         return result.json() if result.is_success else None
 
+    # [추가 12/23] 로그인 코드 메일. Supabase 대시보드에 메일 서버(SMTP, Resend)를 연결하고 "Magic link or OTP" 메일 문구에 {{ .Token }}을 넣어 두어야 한다
+    async def send_code(self, email: str) -> bool:
+        result = await auth_request("POST", "otp", body={"email": email, "create_user": False})  # 새 계정은 만들지 않는다
+        if result.is_success or result.json().get("error_code") == "otp_disabled":  # otp_disabled = 등록되지 않은 이메일
+            return True
+        logger.error("로그인 코드 보내기 실패: %s %s", result.status_code, result.text[:300])
+        return False
+
+    async def verify_code(self, email: str, code: str) -> dict | None:
+        result = await auth_request("POST", "verify", body={"type": "email", "email": email, "token": code})
+        return result.json() if result.is_success else None
+
     async def read_user(self, token: str) -> dict | None:
         result = await auth_request("GET", "user", token=token)
         return result.json() if result.is_success else None

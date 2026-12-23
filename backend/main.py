@@ -138,7 +138,7 @@ app.include_router(workshop_router, dependencies=[Depends(require_frontend)])
 app.include_router(workshop_read_router)
 
 
-# [수정 12/21] 로그인 /login·/logout·/auth/google/link(POST, require_frontend)과 /me·/auth/google·/auth/google/link·/auth/callback(GET): launcher/login/adapter/inbound/api/v1/router/login_router.py
+# [수정 12/21] 로그인 /login·/login/code·/login/code/verify·/logout·/auth/google/link(POST, require_frontend)과 /me·/auth/google·/auth/google/link·/auth/callback(GET): launcher/login/adapter/inbound/api/v1/router/login_router.py
 app.include_router(login_router, dependencies=[Depends(require_frontend)])
 app.include_router(login_read_router)
 
