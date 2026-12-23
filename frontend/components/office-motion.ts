@@ -7,7 +7,7 @@ import type { AgentStatus } from "@/components/agent-office-sample";
 //     볼일 자리는 모두 막다른 지점이라, 서 있는 캐릭터가 남의 길을 막지 않는다 (서로 기다리다 멈추는 일이 없음)
 //   자연스러운 전환: 동작이 바뀌는 순간의 자세에서 새 동작의 자세로 MIX_SECONDS 동안 섞는다
 //   캐릭터마다 다르게: HABITS(속도·좋아하는 동작과 볼일) + 이름·방으로 만든 난수
-// [수정 12/22] 자리·길·볼일·자리에서 하는 동작을 방 지도(RoomMap)로 묶어 받는다. 관리자 사무실은 OFFICE_MAP, 일반 사용자 라운지는 components/lounge-map.ts
+// [수정 12/22] 자리·길·볼일·자리에서 하는 동작을 방 지도(RoomMap)로 묶어 받는다. 관리자 사무실은 OFFICE_MAP, 라운지는 components/lounge-map.ts
 
 // 방 가운데가 0, 0 · heading = y축 회전 (0이면 +z를 봄) · group = 같이 앉은 무리 (있으면 손짓·대화는 그 무리끼리만)
 export type Spot = { x: number; z: number; heading: number; group?: number };

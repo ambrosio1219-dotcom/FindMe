@@ -37,10 +37,12 @@ function ThemeToggle() {
 }
 
 const MENU = [
-  { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }, { path: "/lounge", label: "라운지" }] },
+  { group: "페이지", items: [{ path: "/", label: "메인" }, { path: "/ai", label: "FindMe AI" }] },
+  // [수정 12/23] 라운지·작업장은 팀원 5명만 씀 (팀원이 아니면 메뉴에도 안 보임)
+  { group: "팀", teamOnly: true, items: [{ path: "/lounge", label: "라운지" }, { path: "/workshop", label: "작업장" }] },
   { group: "데이터", items: [{ path: "/titanic", label: "🚢 타이타닉 데이터" }, { path: "/seoul-cctv", label: "📹 서울 CCTV" }] },
   // [수정 12/21] 페르소나 관리 페이지 추가 (관리자 사무실의 페르소나 관리자 캐릭터로도 들어감)
-  // [수정 12/22] 주소록 추가 (메일함의 [주소록] 버튼으로도 들어감). 라운지는 누구나 들어오는 페이지라 위 "페이지" 묶음에 둠
+  // [수정 12/22] 주소록 추가 (메일함의 [주소록] 버튼으로도 들어감).
   {
     group: "관리자",
     adminOnly: true,
@@ -62,9 +64,10 @@ const LAUNCHER_APPS = [
 // 왼쪽: ☰ 페이지 메뉴 · 로고(메인으로) / 지금 페이지 이름
 // 오른쪽: 다크 모드 · ⋮⋮⋮ 런처(로그인·피처 작업·사주) · 로그인하면 계정 동그라미 → 이메일 · 로그아웃
 // [수정 12/14] 예전 </> 개발 도구 목록은 푸터(components/site-footer.tsx)의 개발 도구 칸으로 옮김
-// ☰ 메뉴의 관리자 묶음은 관리자에게만 보임
-export function SiteNav({ user, page, logoutError, onMove, onLogout }: {
+// ☰ 메뉴의 관리자 묶음은 관리자에게만, 팀 묶음은 팀원에게만 보임
+export function SiteNav({ user, isTeamMember, page, logoutError, onMove, onLogout }: {
   user: User | null;
+  isTeamMember: boolean;
   page: string;
   logoutError: string;
   onMove: (to: string) => void;
@@ -80,7 +83,7 @@ export function SiteNav({ user, page, logoutError, onMove, onLogout }: {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-48">
-          {MENU.filter((section) => !section.adminOnly || user?.is_admin).map((section, index) => (
+          {MENU.filter((section) => (!section.adminOnly || user?.is_admin) && (!section.teamOnly || isTeamMember)).map((section, index) => (
             <Fragment key={section.group}>
               {index > 0 && <DropdownMenuSeparator />}
               <DropdownMenuLabel>{section.group}</DropdownMenuLabel>

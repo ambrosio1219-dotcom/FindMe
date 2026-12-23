@@ -31,6 +31,7 @@ import { cn } from "cn";
 import { BrandMark } from "@/components/brand-mark";
 import type { SceneMode } from "@/components/office-3d";
 import { MailInbox } from "@/components/mail-inbox";
+import { TeamPresenceCard } from "@/components/team-presence-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -236,6 +237,9 @@ function RoomList({
           <Mail className="text-link" aria-hidden="true" />
         </Button>
       </div>
+
+      {/* [추가 12/23] 라운지·작업장에 들어와 있는 팀원 (휴대폰에서도 보임) */}
+      <TeamPresenceCard className={CARD} />
 
       {/* [수정 12/21] 휴대폰에서는 라운지·일정방·메일함 카드를 숨겨 팀 5개가 첫 화면에 다 보이게 한다 (docs/agent-office-mobile-layout.md) */}
       <div className="hidden flex-col gap-2 md:flex">

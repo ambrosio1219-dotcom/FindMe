@@ -7,9 +7,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, body?: object): Promise<T> {
+// [수정 12/23] keepalive: 페이지를 닫는 중에도 끝까지 보냄 (라운지·작업장에서 나갔다고 알릴 때)
+export async function api<T>(path: string, body?: object, { keepalive = false } = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     credentials: "include",
+    keepalive,
     ...(body && {
       method: "POST",
       // [추가 12/14] FormData(파일 업로드)는 브라우저가 Content-Type(경계값 포함)을 직접 붙이므로 그대로 보낸다

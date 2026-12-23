@@ -26,6 +26,8 @@ from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import ro
 from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import read_router as persona_read_router
 from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import public_router as persona_public_router
 from spokes.admin.user.adapter.inbound.api.v1.router.user_router import read_router as user_read_router
+from spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import router as workshop_router
+from spokes.workspace.workshop.adapter.inbound.api.v1.router.workshop_router import read_router as workshop_read_router
 # [수정 12/21] 로그인·로그아웃·로그인 확인·구글 로그인은 launcher/login으로 옮김. current_user·require_admin은 다른 라우터에도 걸어서 불러온다
 from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import router as login_router
 from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import read_router as login_read_router
@@ -130,6 +132,10 @@ app.include_router(persona_router, dependencies=[Depends(require_frontend), Depe
 app.include_router(persona_public_router)
 # [추가 12/22] 관리자 주소록 GET /users (admin/user/adapter/inbound/api/v1/router/user_router.py): 관리자만. Supabase users 표를 관리자 토큰으로 읽는다 (조회라 require_frontend 없음)
 app.include_router(user_read_router, dependencies=[Depends(require_admin)])
+# [추가 12/23] 라운지·작업장 접속 /workshop/... (workspace/workshop/adapter/inbound/api/v1/router/workshop_router.py): 팀원만. 로그인·팀원·관리자 확인은 라우터 안에서 한다
+# 조회 GET은 require_frontend 없이, 들어옴·나감을 알리는 POST는 require_frontend를 건다
+app.include_router(workshop_router, dependencies=[Depends(require_frontend)])
+app.include_router(workshop_read_router)
 
 
 # [수정 12/21] 로그인 /login·/logout(POST, require_frontend)과 /me·/auth/google·/auth/callback(GET): launcher/login/adapter/inbound/api/v1/router/login_router.py

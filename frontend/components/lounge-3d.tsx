@@ -4,42 +4,55 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 
-import { CIRCLES, FLOOR_HALF, LOUNGE_MAP, LOUNGE_SEATS, TABLE } from "@/components/lounge-map";
-import { MEMBERS, TEAMS, type Headwear, type LoungeMember } from "@/components/lounge-members";
+import { CIRCLES, FLOOR_HALF, LOUNGE_MAP, LOUNGE_SEATS, MEMBER_CIRCLE, MEMBER_MAP, MEMBER_SEATS } from "@/components/lounge-map";
+import { MEMBERS } from "@/components/lounge-members";
 import { LABEL_HEIGHT, LabelTracker, Plant, STAND_RISE, VIEW_OFFSET, Worker, fitView, type Look, type Vec3 } from "@/components/office-3d";
-import { createRoomMotion, standing, stepRoom } from "@/components/office-motion";
+import { createRoomMotion, standing, stepRoom, type RoomMotion } from "@/components/office-motion";
+import { STACKS, STACK_GROUPS, type Headwear, type Stack } from "@/components/workshop-stacks";
+import type { PresentMember } from "@/lib/presence-store";
 
-// [추가 12/22] 일반 사용자 라운지 3D 장면 (components/lounge.tsx가 next/dynamic으로 브라우저에서만 불러옴)
+// [추가 12/22] 라운지 3D 장면 (components/lounge.tsx가 next/dynamic으로 브라우저에서만 불러옴)
 // 캐릭터 도형·이름표 옮기기는 관리자 사무실(office-3d.tsx)과 같은 것을 쓰고, 넓은 방·가구·머리 장식만 여기서 만든다
-// 어디에 앉고 어디로 걷는지는 lounge-map.ts, 누가 있는지는 lounge-members.ts
+// 어디에 앉고 어디로 걷는지는 lounge-map.ts, 스택 캐릭터는 workshop-stacks.ts, 팀원 모습은 lounge-members.ts
+// [수정 12/23] 캐릭터 18명은 기술 스택이 되고, 팀원은 들어와 있는 동안만 앞쪽 가운데 카펫에 나타난다
 
 const HAT_ROOM = 0.42; // 모자를 쓴 만큼 이름표를 올림
 const WALL = 0.2;
 const WALL_HEIGHT = 2.2;
 const [HALF_X, HALF_Z] = FLOOR_HALF;
-const STATUSES = MEMBERS.map(() => "ready" as const);
-const LOOKS: Look[] = MEMBERS.map(({ team, hair, hairStyle, headwear }) => ({
+const MEMBER_SHIRT = "#34d399";
+const STACK_LOOKS: Look[] = STACKS.map(({ hair, hairStyle, group }) => ({
   hair,
   hairStyle,
-  shirt: TEAMS[team].shirt,
-  headwear: <HeadwearShape kind={headwear} color={TEAMS[team].accent} />,
+  shirt: group.shirt,
+  headwear: <HeadwearShape kind={group.headwear} color={group.accent} />,
 }));
+const MEMBER_LOOKS: Look[] = MEMBERS.map(({ hair, hairStyle }) => ({ hair, hairStyle, shirt: MEMBER_SHIRT }));
 
 export function Lounge3D({
+  members,
   onSelect,
-  renderLabel,
+  renderStack,
+  renderMember,
 }: {
-  onSelect: (id: number) => void; // 캐릭터를 누름
-  renderLabel: (member: LoungeMember) => ReactNode;
+  members: PresentMember[]; // 지금 들어와 있는 팀원
+  onSelect: (stack: Stack) => void; // 스택 캐릭터를 누름
+  renderStack: (stack: Stack) => ReactNode;
+  renderMember: (member: PresentMember) => ReactNode;
 }) {
   // 움직임 줄이기를 켠 사용자에게는 앉은 자세로 멈춰 있는 장면을 보여 준다 (관리자 사무실과 같음)
   const [reduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [motion] = useState(() => createRoomMotion("lounge", MEMBERS.map(({ name }) => ({ name, status: "ready" })), LOUNGE_MAP));
+  const [stackMotion] = useState(() => createRoomMotion("lounge", STACKS.map(({ name }) => ({ name, status: "ready" })), LOUNGE_MAP));
+  const [memberMotion] = useState(() => createRoomMotion("team", MEMBERS.map(({ id }) => ({ name: `member ${id}`, status: "ready" })), MEMBER_MAP));
   const labelsRef = useRef<(HTMLDivElement | null)[]>([]);
+  // 이름표 번호: 스택 0~17, 그 뒤는 팀원 자리 순서대로
+  const actors = [...stackMotion.actors, ...memberMotion.actors];
+  const present = MEMBERS.map(({ id }) => members.find((member) => member.member_id === id));
 
   const anchorOf = (index: number): Vec3 => {
-    const actor = motion.actors[index];
-    return [actor.x, LABEL_HEIGHT + HAT_ROOM + standing(actor) * STAND_RISE, actor.z];
+    const actor = actors[index];
+    if (index >= STACKS.length && !present[index - STACKS.length]) return [0, -1000, 0]; // 없는 팀원이 남의 이름표를 밀지 않게
+    return [actor.x, LABEL_HEIGHT + (index < STACKS.length ? HAT_ROOM : 0) + standing(actor) * STAND_RISE, actor.z];
   };
 
   return (
@@ -67,36 +80,48 @@ export function Lounge3D({
           shadow-camera-far={70}
         />
         <LoungeCamera />
-        <Motion motion={motion} />
+        <Motion motion={stackMotion} />
+        <Motion motion={memberMotion} />
         <LoungeRoom />
-        {motion.actors.map((actor) => {
-          const member = MEMBERS[actor.index];
-          return (
-            <Worker
-              key={member.id}
-              actor={actor}
-              waiting={false}
-              look={LOOKS[actor.index]}
-              phase={actor.index * 1.7}
-              onClick={() => onSelect(member.id)}
-            />
-          );
-        })}
-        <LabelTracker labelsRef={labelsRef} count={motion.actors.length} anchorOf={anchorOf} spread />
+        {STACKS.map((stack, index) => (
+          <Worker
+            key={stack.id}
+            actor={stackMotion.actors[index]}
+            waiting={false}
+            look={STACK_LOOKS[index]}
+            phase={index * 1.7}
+            onClick={() => onSelect(stack)}
+          />
+        ))}
+        {present.map((member, index) => member && (
+          <Worker
+            key={member.member_id}
+            actor={memberMotion.actors[index]}
+            waiting={false}
+            look={MEMBER_LOOKS[index]}
+            phase={index * 1.3}
+            onClick={undefined}
+          />
+        ))}
+        <LabelTracker labelsRef={labelsRef} count={actors.length} anchorOf={anchorOf} spread />
       </Canvas>
-      {MEMBERS.map((member, index) => (
-        <div key={member.id} ref={(element) => { labelsRef.current[index] = element; }} className="pointer-events-none invisible absolute top-0 left-0 z-10">
-          {renderLabel(member)}
-        </div>
-      ))}
+      {actors.map((_, index) => {
+        const member = present[index - STACKS.length];
+        if (index >= STACKS.length && !member) return null;
+        return (
+          <div key={index} ref={(element) => { labelsRef.current[index] = element; }} className="pointer-events-none invisible absolute top-0 left-0 z-10">
+            {member ? renderMember(member) : renderStack(STACKS[index])}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-// 18명을 한 장면만큼 움직임. 움직임 줄이기에서는 부르지 않아 처음 자세로 멈춰 있음
-function Motion({ motion }: { motion: ReturnType<typeof createRoomMotion> }) {
+// 캐릭터들을 한 장면만큼 움직임. 움직임 줄이기에서는 부르지 않아 처음 자세로 멈춰 있음
+function Motion({ motion }: { motion: RoomMotion }) {
   useFrame(({ frameloop }, delta) => {
-    if (frameloop !== "demand") stepRoom(motion, STATUSES, delta);
+    if (frameloop !== "demand") stepRoom(motion, motion.actors.map((actor) => actor.status), delta);
   });
   return null;
 }
@@ -116,7 +141,7 @@ function LoungeCamera() {
   return null;
 }
 
-// 바닥·벽·팀 카펫과 공용 가구. 자리는 lounge-map.ts의 볼일 자리와 맞춰 둠
+// 바닥·벽·카펫과 공용 가구. 자리는 lounge-map.ts의 볼일 자리와 맞춰 둠
 function LoungeRoom() {
   return (
     <>
@@ -126,25 +151,17 @@ function LoungeRoom() {
       <Wall length={HALF_X * 2} position={[0, 0, -HALF_Z + WALL / 2]} windows={[-3.4, 3.2]} />
       <Wall length={HALF_Z * 2} position={[-HALF_X + WALL / 2, 0, 0]} turned windows={[-4.6, 0, 4.6]} />
 
-      {CIRCLES.map(({ team, x, z }) => (
-        <group key={team} position={[x, 0, z]}>
-          <mesh position={[0, 0.012, 0]} receiveShadow>
-            <cylinderGeometry args={[2.3, 2.3, 0.024, 48]} />
-            <meshStandardMaterial color={TEAMS[team].rug} roughness={1} />
-          </mesh>
-          <RoundTable radius={0.5} height={0.42} />
-        </group>
+      {CIRCLES.map(({ x, z }, index) => (
+        <Carpet key={STACK_GROUPS[index].name} x={x} z={z} color={STACK_GROUPS[index].rug} />
       ))}
+      <Carpet x={MEMBER_CIRCLE.x} z={MEMBER_CIRCLE.z} color="#a7f3d0" />
       {LOUNGE_SEATS.map((seat, index) => (
-        <mesh key={MEMBERS[index].id} position={[seat.x, 0.23, seat.z]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.4, 0.42, 0.44, 28]} />
-          <meshStandardMaterial color={TEAMS[MEMBERS[index].team].shirt} roughness={0.95} />
-        </mesh>
+        <Pouf key={STACKS[index].id} x={seat.x} z={seat.z} color={STACKS[index].group.shirt} />
+      ))}
+      {MEMBER_SEATS.map((seat, index) => (
+        <Pouf key={MEMBERS[index].id} x={seat.x} z={seat.z} color="#ffffff" />
       ))}
 
-      <group position={[TABLE[0], 0, TABLE[1]]}>
-        <RoundTable radius={0.55} height={0.98} />
-      </group>
       <Cafe position={[6.4, 0, -7.75]} />
       <Bookshelf position={[-6.4, 0, -7.85]} />
       <Board position={[0, 0, -7.95]} />
@@ -155,6 +172,27 @@ function LoungeRoom() {
       <Plant position={[11, 0, -7.5]} />
       <Plant position={[-11, 0, 7.4]} />
     </>
+  );
+}
+
+function Carpet({ x, z, color }: { x: number; z: number; color: string }) {
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.012, 0]} receiveShadow>
+        <cylinderGeometry args={[2.3, 2.3, 0.024, 48]} />
+        <meshStandardMaterial color={color} roughness={1} />
+      </mesh>
+      <RoundTable radius={0.5} height={0.42} />
+    </group>
+  );
+}
+
+function Pouf({ x, z, color }: { x: number; z: number; color: string }) {
+  return (
+    <mesh position={[x, 0.23, z]} castShadow receiveShadow>
+      <cylinderGeometry args={[0.4, 0.42, 0.44, 28]} />
+      <meshStandardMaterial color={color} roughness={0.95} />
+    </mesh>
   );
 }
 
@@ -274,12 +312,12 @@ function Sofa({ position }: { position: Vec3 }) {
   );
 }
 
-// 역할별 머리 장식 (머리 가운데가 원점, 앞 = +z)
+// 분야별 머리 장식 (머리 가운데가 원점, 앞 = +z)
 function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
   const main = <meshStandardMaterial color={color} roughness={0.75} />;
 
   switch (kind) {
-    case "wizard": // 타로: 챙 넓은 고깔모자
+    case "wizard": // 데이터·AI: 챙 넓은 고깔모자
       return (
         <group position={[0, 0.24, -0.03]} rotation={[-0.12, 0, 0]}>
           <mesh castShadow>
@@ -296,7 +334,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "nightcap": // 꿈해몽: 옆으로 늘어진 수면 모자와 방울
+    case "nightcap": // 클라우드: 구름 같은 털과 방울이 달린 모자
       return (
         <group position={[0, 0.2, -0.02]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -313,7 +351,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "scholar": // 수비학: 학사모와 술
+    case "scholar": // DB: 학사모와 술
       return (
         <group position={[0, 0.3, -0.02]}>
           <mesh castShadow>
@@ -330,7 +368,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "star": // 별자리: 반짝이는 별 (납작한 팔면체 두 개를 겹침)
+    case "star": // 프론트·앱: 반짝이는 별 (납작한 팔면체 두 개를 겹침)
       return (
         <group position={[0.2, 0.42, 0.14]} rotation={[-0.3, Math.PI / 8, 0]}>
           {[0, Math.PI / 4].map((turn, index) => (
@@ -341,7 +379,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           ))}
         </group>
       );
-    case "headphones": // 성격유형: 이야기를 듣는 헤드폰
+    case "headphones": // 백엔드: 헤드폰
       return (
         <group>
           <mesh castShadow>
@@ -354,34 +392,6 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
               {main}
             </mesh>
           ))}
-        </group>
-      );
-    case "heart": // 궁합: 하트 머리띠
-      return (
-        <group position={[0, 0.58, 0]} rotation={[0, Math.PI / 8, 0]}>
-          {[-0.1, 0.1].map((x) => (
-            <mesh key={x} position={[x, 0.07, 0]} castShadow>
-              <sphereGeometry args={[0.135, 18, 18]} />
-              <meshStandardMaterial color="#f43f5e" roughness={0.5} />
-            </mesh>
-          ))}
-          <mesh position={[0, -0.09, 0]} rotation={[Math.PI, 0, 0]} scale={[1, 1, 0.6]} castShadow>
-            <coneGeometry args={[0.215, 0.27, 20]} />
-            <meshStandardMaterial color="#f43f5e" roughness={0.5} />
-          </mesh>
-        </group>
-      );
-    case "gat": // 사주팔자: 갓
-      return (
-        <group position={[0, 0.27, -0.02]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.66, 0.66, 0.03, 36]} />
-            <meshStandardMaterial color="#1f2937" roughness={0.6} />
-          </mesh>
-          <mesh position={[0, 0.2, 0]} castShadow>
-            <cylinderGeometry args={[0.24, 0.3, 0.4, 24]} />
-            <meshStandardMaterial color="#1f2937" roughness={0.6} />
-          </mesh>
         </group>
       );
   }
