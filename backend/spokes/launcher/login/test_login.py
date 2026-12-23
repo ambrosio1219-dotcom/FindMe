@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import COOKIE, GOOGLE_VERIFIER
+from spokes.launcher.login.adapter.inbound.api.v1.router.login_router import COOKIE, GOOGLE_LINK, GOOGLE_VERIFIER
 from spokes.launcher.login.adapter.outbound.gateway import supabase_auth_gateway  # 가짜 Supabase(auth_request)를 끼우는 곳
 
 ORIGIN = "http://127.0.0.1:5173"
@@ -20,6 +20,7 @@ class FakeResult:
         self.is_success = ok
         self.body = body
         self.status_code = status_code if status_code is not None else (200 if ok else 400)
+        self.text = str(body)
 
     def json(self) -> dict:
         return self.body
@@ -188,3 +189,105 @@ def test_logout_needs_frontend_origin(client, monkeypatch):
     client.cookies.set(COOKIE, "token-in-cookie")
     assert client.post("/logout").status_code == 403
     assert asked == []
+
+
+# [추가 12/23] 구글 계정 연결 /auth/google/link: 도메인 이메일로 로그인한 계정에 구글을 연결한다 (화면: 라운지 위쪽 안내)
+GOOGLE_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=abc"
+MEMBER = {"email": "member@example.com", "identities": [{"provider": "email"}]}
+
+
+def fake_link(monkeypatch, ok: bool = True) -> list:
+    # 로그인 확인(user)에는 팀원을, 연결 시작에는 구글 주소(ok가 아니면 꺼져 있다는 404)를 돌려준다
+    asked = []
+
+    async def auth_request(method, path, *, token=None, body=None):
+        asked.append((method, path, token))
+        if path == "user":
+            return FakeResult(True, MEMBER)
+        return FakeResult(True, {"url": GOOGLE_URL}) if ok else FakeResult(False, {"error_code": "manual_linking_disabled"}, 404)
+
+    monkeypatch.setattr(supabase_auth_gateway, "auth_request", auth_request)
+    return asked
+
+
+def deleted(response, name: str) -> bool:
+    return any(cookie.startswith(f'{name}=""') for cookie in response.headers.get_list("set-cookie"))
+
+
+def test_google_link_needs_login_and_frontend(client, monkeypatch):
+    asked = fake_link(monkeypatch)
+    assert client.get("/auth/google/link").status_code == 401
+    assert client.post("/auth/google/link", headers={"Origin": ORIGIN}).status_code == 401
+    client.cookies.set(COOKIE, "token-in-cookie")
+    assert client.post("/auth/google/link").status_code == 403
+    assert client.post("/auth/google/link", headers={"Origin": "https://evil.example.com"}).status_code == 403
+    assert asked == []
+
+
+def test_google_link_starts_with_own_token_and_pkce(client, monkeypatch):
+    asked = fake_link(monkeypatch)
+    client.cookies.set(COOKIE, "token-in-cookie")
+    response = client.post("/auth/google/link", headers={"Origin": ORIGIN})
+    assert response.status_code == 200 and response.json() == {"url": GOOGLE_URL}
+
+    method, path, token = asked[-1]
+    assert (method, token) == ("GET", "token-in-cookie")  # 본인 토큰으로 물어야 본인 계정에 연결된다
+    assert urlparse(path).path == "user/identities/authorize"
+    query = {key: values[0] for key, values in parse_qs(urlparse(path).query).items()}
+    assert query["provider"] == "google" and query["skip_http_redirect"] == "true"
+    assert query["redirect_to"] == f"{ORIGIN}/api/auth/callback"
+    verifier = response.cookies[GOOGLE_VERIFIER]
+    expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    assert query["code_challenge"] == expected and query["code_challenge_method"] == "s256"
+    assert response.cookies[GOOGLE_LINK] and all("HttpOnly" in cookie for cookie in response.headers.get_list("set-cookie"))
+
+
+def test_google_link_refused(client, monkeypatch):
+    # Supabase 대시보드에서 Allow manual linking이 꺼져 있으면: 이유는 서버 로그에만 남기고 쿠키는 만들지 않는다
+    fake_link(monkeypatch, ok=False)
+    client.cookies.set(COOKIE, "token-in-cookie")
+    response = client.post("/auth/google/link", headers={"Origin": ORIGIN})
+    assert response.status_code == 502 and "manual_linking" not in response.text
+    assert "set-cookie" not in response.headers
+
+
+@pytest.mark.parametrize("identities, linked", [
+    ([{"provider": "email"}], False), ([{"provider": "email"}, {"provider": "google"}], True), ([], False), (None, False),
+])
+def test_google_link_status(client, monkeypatch, identities, linked):
+    fake_auth(monkeypatch, ok=True, reply={"email": "member@example.com", "identities": identities})
+    client.cookies.set(COOKIE, "token-in-cookie")
+    response = client.get("/auth/google/link")
+    assert response.status_code == 200 and response.json() == {"linked": linked}
+
+
+def test_google_link_callback_returns_to_lounge(client, monkeypatch):
+    fake_supabase(monkeypatch, ok=True)
+    client.cookies.set(GOOGLE_VERIFIER, "verifier-in-browser")
+    client.cookies.set(GOOGLE_LINK, "1")
+    response = client.get("/auth/callback", params={"code": "code-from-supabase"})
+    assert response.status_code == 302 and response.headers["location"] == "/lounge"
+    assert any(cookie.startswith(f"{COOKIE}=access-from-google") for cookie in response.headers.get_list("set-cookie"))
+    assert deleted(response, GOOGLE_VERIFIER) and deleted(response, GOOGLE_LINK)
+
+
+@pytest.mark.parametrize("ok, params, reason", [
+    (True, {"error": "invalid_request", "error_code": "identity_already_exists"}, "taken"),  # 그 구글 계정으로 이미 따로 가입함
+    (True, {"error": "access_denied"}, "failed"),  # 구글 화면에서 취소
+    (False, {"code": "code-from-supabase"}, "failed"),  # Supabase가 교환을 거절
+])
+def test_google_link_callback_failure_keeps_login(client, monkeypatch, ok, params, reason):
+    fake_supabase(monkeypatch, ok=ok)
+    client.cookies.set(GOOGLE_VERIFIER, "verifier-in-browser")
+    client.cookies.set(GOOGLE_LINK, "1")
+    response = client.get("/auth/callback", params=params)
+    assert response.status_code == 302 and response.headers["location"] == f"/lounge?google_link={reason}"
+    assert not any(cookie.startswith(f"{COOKIE}=") for cookie in response.headers.get_list("set-cookie"))  # 지금 로그인은 그대로
+    assert deleted(response, GOOGLE_LINK)
+
+
+def test_google_login_forgets_unfinished_link(client, monkeypatch):
+    # 연결하다 그만둔 뒤 구글로 로그인하면, 라운지가 아니라 평소처럼 로그인 흐름을 탄다
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    client.cookies.set(GOOGLE_LINK, "1")
+    assert deleted(client.get("/auth/google", params={"origin": ORIGIN}), GOOGLE_LINK)

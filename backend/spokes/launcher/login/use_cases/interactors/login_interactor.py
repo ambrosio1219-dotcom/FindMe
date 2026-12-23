@@ -7,7 +7,7 @@ import os
 import secrets
 
 from ..dtos.login_dto import Credentials, LoginUser
-from ..ports.input_port import InputPort, LoginFailedError, LogoutFailedError, SessionExpiredError
+from ..ports.input_port import GoogleLinkError, InputPort, LoginFailedError, LogoutFailedError, SessionExpiredError
 from ..ports.output_port import OutputPort
 
 
@@ -15,6 +15,13 @@ def is_admin(email: str) -> bool:
     # 관리자 이메일은 backend/.env의 ADMIN_EMAIL (비밀번호 확인은 Supabase 로그인이 담당)
     admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
     return bool(admin_email) and email.lower() == admin_email
+
+
+# PKCE: 확인값은 이 브라우저 쿠키에만 두고 Supabase에는 해시만 보낸다. 콜백에서 둘이 맞아야 토큰을 준다 (남의 code를 끼워 넣는 공격 방지)
+def new_verifier() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return verifier, challenge
 
 
 class LoginInteractor(InputPort):
@@ -45,10 +52,20 @@ class LoginInteractor(InputPort):
 
     # [추가 12/17] 구글 로그인 시작 → (Supabase 로그인 주소, PKCE 확인값). origin은 라우터가 허용 목록으로 확인한 프론트 주소
     def start_google_login(self, origin: str) -> tuple[str, str]:
-        # PKCE: 확인값은 이 브라우저 쿠키에만 두고 Supabase에는 해시만 보낸다. 콜백에서 둘이 맞아야 토큰을 준다 (남의 code를 끼워 넣는 공격 방지)
-        verifier = secrets.token_urlsafe(64)
-        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        verifier, challenge = new_verifier()
         return self.auth_gateway.google_authorize_url(origin, challenge), verifier
+
+    # [추가 12/23] 구글 계정 연결: 도메인 이메일로 처음 로그인한 팀원이 자기 Gmail을 연결해 두면, 다음부터 "Google로 로그인"으로 같은 계정에 들어온다
+    # 구글은 Gmail 주소만 알려 줘서, 연결하지 않고 구글로 로그인하면 다른 계정이 된다. 연결해도 계정의 이메일(도메인 주소)은 그대로다
+    def google_linked(self, user: dict) -> bool:
+        return any(identity["provider"] == "google" for identity in user.get("identities") or [])
+
+    async def start_google_link(self, token: str, origin: str) -> tuple[str, str]:
+        verifier, challenge = new_verifier()
+        url = await self.auth_gateway.google_link_url(token, origin, challenge)
+        if url is None:
+            raise GoogleLinkError()
+        return url, verifier
 
     # 구글 콜백의 code를 토큰으로 바꾼다 → (토큰, 수명(초)). Supabase가 거절하면 None
     async def exchange_google_code(self, code: str, verifier: str) -> tuple[str, int] | None:

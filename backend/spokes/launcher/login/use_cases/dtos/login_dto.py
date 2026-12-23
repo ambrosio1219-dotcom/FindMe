@@ -19,3 +19,13 @@ class LoginUser(BaseModel):
 # /logout 응답
 class LogoutResult(BaseModel):
     ok: bool
+
+
+# [추가 12/23] GET /auth/google/link 응답: 로그인한 계정에 구글 계정이 연결돼 있는지. 화면 frontend/components/google-link.tsx와 필드명 같음
+class GoogleLinkStatus(BaseModel):
+    linked: bool
+
+
+# POST /auth/google/link 응답: 화면이 이동할 구글 주소
+class GoogleLinkStart(BaseModel):
+    url: str

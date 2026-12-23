@@ -17,6 +17,10 @@ class LogoutFailedError(Exception):
     """Supabase가 로그아웃을 거절함 (이미 끝난 세션 401·403은 성공으로 본다)"""
 
 
+class GoogleLinkError(Exception):
+    """구글 계정 연결을 시작하지 못함 (Supabase 대시보드의 Allow manual linking이 꺼져 있을 때 등)"""
+
+
 class InputPort(ABC):
 
     # 이메일 → 화면에 줄 사용자 (관리자 여부 포함)
@@ -42,6 +46,16 @@ class InputPort(ABC):
     # 구글 로그인 시작 → (로그인 주소, PKCE 확인값)
     @abstractmethod
     def start_google_login(self, origin: str) -> tuple[str, str]:
+        ...
+
+    # [추가 12/23] 로그인한 사용자(current_user가 준 것)에게 구글 계정이 연결돼 있는지
+    @abstractmethod
+    def google_linked(self, user: dict) -> bool:
+        ...
+
+    # 구글 계정 연결 시작 → (구글 주소, PKCE 확인값). 거절되면 GoogleLinkError
+    @abstractmethod
+    async def start_google_link(self, token: str, origin: str) -> tuple[str, str]:
         ...
 
     # 구글 콜백의 code → (토큰, 수명(초)). 거절되면 None

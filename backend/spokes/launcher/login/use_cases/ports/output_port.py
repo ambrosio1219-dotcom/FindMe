@@ -25,6 +25,11 @@ class OutputPort(ABC):
     def google_authorize_url(self, origin: str, challenge: str) -> str:
         ...
 
+    # [추가 12/23] 로그인한 사용자(token)의 계정에 구글을 연결하러 갈 주소. 거절되면 None
+    @abstractmethod
+    async def google_link_url(self, token: str, origin: str, challenge: str) -> str | None:
+        ...
+
     # 구글 콜백의 code → 로그인 세션. 거절되면 None
     @abstractmethod
     async def exchange_code(self, code: str, verifier: str) -> dict | None:

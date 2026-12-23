@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Hammer } from "lucide-react";
 import { cn } from "cn";
 
+import { GoogleLink } from "@/components/google-link";
 import { MEMBERS } from "@/components/lounge-members";
 import { Button } from "@/components/ui/button";
 import { STACK_GROUPS, stackOf, teamRoles } from "@/components/workshop-stacks";
@@ -29,6 +30,7 @@ export function Lounge() {
     <main className="flex-1 bg-muted/70 p-3 font-sans md:p-4">
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 gap-3 xl:h-[calc(100svh-6rem)] xl:min-h-[680px] xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="라운지" className="flex min-h-0 min-w-0 flex-col gap-3 p-2 md:p-4">
+          <GoogleLink />
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold">라운지</h1>
