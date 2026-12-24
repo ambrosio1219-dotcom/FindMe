@@ -78,7 +78,7 @@ export function WorkshopSidebar({ memberId, children }: { memberId: number | nul
   }
 
   return (
-    <aside aria-label="채팅과 구성원" className="flex min-h-0 min-w-0 flex-col rounded-2xl border bg-background p-3 shadow-sm">
+    <aside aria-label="채팅과 구성원" className="flex min-h-0 min-w-0 flex-col rounded-md border p-3">
       <Tabs value={tab} onValueChange={changeTab} className="min-h-0 flex-1">
         <TabsList className="w-full">
           <TabsTrigger value="chat">

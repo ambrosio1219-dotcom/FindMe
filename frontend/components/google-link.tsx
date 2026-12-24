@@ -39,7 +39,7 @@ export function GoogleLink() {
 
   if (linked) return null;
   return (
-    <section aria-label="Google 계정 연결" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3 text-sm shadow-sm">
+    <section aria-label="Google 계정 연결" className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm">
       <div className="min-w-0 flex-1 basis-64">
         <p>처음 한 번만 Google 계정을 연결하면, 다음부터는 로그인 화면의 &ldquo;Google로 로그인&rdquo; 버튼으로 바로 들어올 수 있어요.</p>
         {error && <p role="alert" className="mt-1 text-destructive">{error}</p>}

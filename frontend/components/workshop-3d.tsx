@@ -13,6 +13,7 @@ import { ROLES } from "@/components/workshop-roles";
 // [추가 12/23] 작업장 3D 장면 (components/workshop.tsx가 next/dynamic으로 브라우저에서만 불러옴). 예전 픽셀 그림(workshop-floor.tsx)을 대신함
 // 캐릭터·책상·의자·화분·이름표 옮기기는 관리자 사무실(office-3d.tsx)과 같은 것을 쓰고, 방과 AI 로봇 얼굴만 여기서 만든다
 // 네 방은 크기·가구·자리 5개가 모두 같고 바닥색만 다르다. 방을 누르면 그 방을 고르고, 고른 방은 바닥 둘레가 파랗게 보인다
+// [수정 12/24] 크림색 조명과 벽을 라운지·홈페이지와 같은 중성색으로 바꿈
 
 const HALF = 4.2; // 바닥 한 변의 절반
 const GAP = 2.2; // 방 사이 간격
@@ -79,7 +80,7 @@ export function Workshop3D({
 
   return (
     <div className="absolute inset-0 overflow-hidden">
-      {/* flat = 색을 눌러 어둡게 하는 톤 매핑을 끔 (밝고 따뜻한 색이 그대로 보이게) */}
+      {/* flat = 색을 눌러 어둡게 하는 톤 매핑을 끔 (밝은 색이 그대로 보이게) */}
       <Canvas
         orthographic
         flat
@@ -88,13 +89,12 @@ export function Workshop3D({
         frameloop={reduceMotion ? "demand" : "always"}
         camera={{ position: [30, 27, 30], zoom: 20, near: 0.1, far: 200 }}
       >
-        <ambientLight intensity={0.6} color="#fff6e9" />
-        <hemisphereLight args={["#ffffff", "#e7d8c3", 0.8]} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={["#ffffff", "#cbd5e1", 0.8]} />
         <directionalLight position={[-18, 12, 4]} intensity={0.4} color="#dbeafe" />
         <directionalLight
           position={[12, 26, 20]}
           intensity={2}
-          color="#fff3dd"
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-16}
@@ -226,7 +226,7 @@ function Wall({ position, turned = false }: { position: Vec3; turned?: boolean }
   return (
     <group position={position} rotation={[0, turned ? Math.PI / 2 : 0, 0]}>
       <RoundedBox args={[HALF * 2, WALL_HEIGHT, WALL]} radius={0.05} position={[0, WALL_HEIGHT / 2, 0]} receiveShadow>
-        <meshStandardMaterial color="#ffffff" emissive="#fff1dc" emissiveIntensity={0.18} roughness={0.95} />
+        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.18} roughness={0.95} />
       </RoundedBox>
       <mesh position={[turned ? -2.2 : 2.2, 0.9, WALL / 2 + 0.01]}>
         <boxGeometry args={[1.9, 0.75, 0.04]} />

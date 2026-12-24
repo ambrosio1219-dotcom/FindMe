@@ -6,15 +6,16 @@ import { RoundedBox } from "@react-three/drei";
 
 import { FLOOR_HALF, LOUNGE_MAP, MEMBER_CIRCLE, MEMBER_MAP, MEMBER_SEATS, ROLE_SEATS } from "@/components/lounge-map";
 import { MEMBERS } from "@/components/lounge-members";
-import { LABEL_HEIGHT, LabelTracker, Plant, STAND_RISE, VIEW_OFFSET, Worker, fitView, type Look, type Vec3 } from "@/components/office-3d";
+import { LABEL_HEIGHT, LabelTracker, Plant, SELECTED_OUTLINE, STAND_RISE, VIEW_OFFSET, Worker, fitView, type Look, type Vec3 } from "@/components/office-3d";
 import { createRoomMotion, standing, stepRoom, type RoomMotion } from "@/components/office-motion";
-import { ROLES, type Headwear, type Role } from "@/components/workshop-roles";
+import { ROLES, type Headwear, type Role, type RoleId } from "@/components/workshop-roles";
 import type { PresentMember } from "@/lib/presence-store";
 
 // [추가 12/22] 라운지 3D 장면 (components/lounge.tsx가 next/dynamic으로 브라우저에서만 불러옴)
 // 캐릭터 도형·이름표 옮기기는 관리자 사무실(office-3d.tsx)과 같은 것을 쓰고, 넓은 방·가구·머리 장식만 여기서 만든다
 // 어디에 앉고 어디로 걷는지는 lounge-map.ts, 역할 캐릭터는 workshop-roles.ts, 팀원 모습은 lounge-members.ts
 // [수정 12/24] 캐릭터는 역할 6명이고, 팀원은 들어와 있는 동안만 한가운데 카펫에 나타난다
+// [수정 12/24] 바닥·벽을 홈페이지 회색 면(muted)과 가까운 중성색으로 바꾸고, 고른 역할은 카펫 둘레가 목록의 테두리와 같은 파랑으로 보인다
 
 const HAT_ROOM = 0.42; // 모자를 쓴 만큼 이름표를 올림
 const WALL = 0.2;
@@ -31,11 +32,13 @@ const MEMBER_LOOKS: Look[] = MEMBERS.map(({ hair, hairStyle }) => ({ hair, hairS
 
 export function Lounge3D({
   members,
+  selectedId,
   onSelect,
   renderRole,
   renderMember,
 }: {
   members: PresentMember[]; // 지금 들어와 있는 팀원
+  selectedId: RoleId | null; // 고른 역할
   onSelect: (role: Role) => void; // 역할 캐릭터를 누름
   renderRole: (role: Role) => ReactNode;
   renderMember: (member: PresentMember) => ReactNode;
@@ -57,19 +60,21 @@ export function Lounge3D({
 
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {/* flat = 색을 눌러 어둡게 하는 톤 매핑을 끔 (작업장과 같음) */}
       <Canvas
         orthographic
+        flat
         shadows="percentage"
         dpr={[1, 2]}
         frameloop={reduceMotion ? "demand" : "always"}
         camera={{ position: [30, 27, 30], zoom: 20, near: 0.1, far: 200 }}
       >
-        <ambientLight intensity={0.5} />
-        <hemisphereLight args={["#ffffff", "#cbd5e1", 0.7]} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={["#ffffff", "#cbd5e1", 0.8]} />
         <directionalLight position={[-18, 12, 4]} intensity={0.4} color="#dbeafe" />
         <directionalLight
           position={[12, 26, 20]}
-          intensity={2.2}
+          intensity={2}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-16}
@@ -82,7 +87,7 @@ export function Lounge3D({
         <LoungeCamera />
         <Motion motion={roleMotion} />
         <Motion motion={memberMotion} />
-        <LoungeRoom />
+        <LoungeRoom selectedId={selectedId} />
         {ROLES.map((role, index) => (
           <Worker
             key={role.id}
@@ -142,18 +147,18 @@ function LoungeCamera() {
 }
 
 // 바닥·벽·카펫과 공용 가구. 자리는 lounge-map.ts의 볼일 자리와 맞춰 둠
-function LoungeRoom() {
+function LoungeRoom({ selectedId }: { selectedId: RoleId | null }) {
   return (
     <>
       <RoundedBox args={[HALF_X * 2, 0.5, HALF_Z * 2]} radius={0.2} smoothness={4} position={[0, -0.25, 0]} receiveShadow>
-        <meshStandardMaterial color="#f1e7da" roughness={0.95} />
+        <meshStandardMaterial color="#e6eaef" roughness={0.95} />
       </RoundedBox>
       <Wall length={HALF_X * 2} position={[0, 0, -HALF_Z + WALL / 2]} windows={[-3.4, 3.2]} />
       <Wall length={HALF_Z * 2} position={[-HALF_X + WALL / 2, 0, 0]} turned windows={[-4.6, 0, 4.6]} />
 
       {ROLE_SEATS.map(({ x, z }, index) => (
         <group key={ROLES[index].id}>
-          <Carpet x={x} z={z} radius={1.35} color={ROLES[index].rug} />
+          <Carpet x={x} z={z} radius={1.35} color={ROLES[index].rug} selected={ROLES[index].id === selectedId} />
           <Pouf x={x} z={z} color={ROLES[index].shirt} />
         </group>
       ))}
@@ -178,12 +183,21 @@ function LoungeRoom() {
   );
 }
 
-function Carpet({ x, z, radius, color }: { x: number; z: number; radius: number; color: string }) {
+// selected면 조금 넓은 파란 판을 밑에 깔아 둘레로만 비쳐 보이게 한다
+function Carpet({ x, z, radius, color, selected = false }: { x: number; z: number; radius: number; color: string; selected?: boolean }) {
   return (
-    <mesh position={[x, 0.012, z]} receiveShadow>
-      <cylinderGeometry args={[radius, radius, 0.024, 48]} />
-      <meshStandardMaterial color={color} roughness={1} />
-    </mesh>
+    <>
+      <mesh position={[x, 0.012, z]} receiveShadow>
+        <cylinderGeometry args={[radius, radius, 0.024, 48]} />
+        <meshStandardMaterial color={color} roughness={1} />
+      </mesh>
+      {selected && (
+        <mesh position={[x, 0.006, z]}>
+          <cylinderGeometry args={[radius + 0.16, radius + 0.16, 0.012, 48]} />
+          <meshStandardMaterial color={SELECTED_OUTLINE} emissive={SELECTED_OUTLINE} emissiveIntensity={0.4} />
+        </mesh>
+      )}
+    </>
   );
 }
 
@@ -202,7 +216,7 @@ function Wall({ length, position, windows, turned = false }: { length: number; p
     <group position={position} rotation={[0, turned ? Math.PI / 2 : 0, 0]}>
       <mesh position={[0, WALL_HEIGHT / 2, 0]} receiveShadow>
         <boxGeometry args={[length, WALL_HEIGHT, WALL]} />
-        <meshStandardMaterial color="#faf5ee" roughness={0.95} />
+        <meshStandardMaterial color="#ffffff" roughness={0.95} />
       </mesh>
       {windows.map((x) => (
         <mesh key={x} position={[x, 1.35, WALL / 2 + 0.01]}>

@@ -320,6 +320,7 @@ export function LabelTracker({
       // 앞쪽(화면 아래) 이름표부터 자리를 정하고, 겹치는 뒤쪽 이름표를 그 위로 올림
       const placed: typeof labels = [];
       for (const label of labels.sort((a, b) => b.bottom - a.bottom)) {
+        if (label.width === 0) continue; // [추가 12/24] 좁은 화면에서 숨긴 이름표는 자리를 차지하지 않음
         for (const other of placed) {
           const near = Math.abs(label.left - other.left) < (label.width + other.width) / 2 + LABEL_GAP;
           const top = other.bottom - other.lift - other.height - LABEL_GAP;

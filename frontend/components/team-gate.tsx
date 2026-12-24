@@ -46,13 +46,13 @@ export function TeamGate({ page, children }: { page: string; children: ReactNode
   if (isMember) {
     return (
       <>
-        {error && <p role="alert" className="bg-muted/70 px-4 pt-3 text-center text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="px-4 pt-3 text-center text-sm text-destructive">{error}</p>}
         {children}
       </>
     );
   }
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/70 p-6 text-center font-sans">
+    <main className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center font-sans">
       {memberId === null ? (
         <p role="alert">팀원만 들어올 수 있어요.</p>
       ) : error ? (
