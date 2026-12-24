@@ -1,21 +1,23 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { StackId } from "@/components/workshop-stacks";
+import type { RoleId, StackId } from "@/components/workshop-roles";
 import { api } from "@/lib/api";
 
-// [추가 12/23] 라운지·작업장에 누가 있는지와 내가 고른 스택. 들어옴·나감은 components/team-gate.tsx가 알림
+// [추가 12/23] 라운지·작업장에 누가 있는지와 내가 고른 역할·스택. 들어옴·나감은 components/team-gate.tsx가 알림
 // 응답 모양: backend/spokes/workspace/workshop/use_cases/dtos/workshop_dto.py와 필드명 같음
 export type Place = "lounge" | "workshop";
-export type PresentMember = { member_id: number; name: string; place: Place; stack: StackId | null };
+export type PresentMember = { member_id: number; name: string; place: Place; role: RoleId | null; stacks: StackId[] };
 export type Presence = { members: PresentMember[] };
 
 type PresenceState = {
   memberId: number | null | undefined; // 내 팀원 번호 (undefined: 확인 중, null: 팀원 아님)
-  stack: StackId | null; // 새로고침해도 남도록 이 탭에만 저장 (탭을 닫거나 로그아웃하면 다시 고름)
+  role: RoleId | null; // 역할과 스택은 새로고침해도 남도록 이 탭에만 저장 (탭을 닫거나 로그아웃하면 다시 고름)
+  stacks: StackId[]; // 고른 역할 안에서 여러 개
   members: PresentMember[];
   error: string;
   loadMember: () => Promise<void>;
-  setStack: (stack: StackId) => void;
+  setRole: (role: RoleId) => void;
+  toggleStack: (stack: StackId) => void;
   enter: (place: Place) => Promise<void>;
   reset: () => void;
 };
@@ -28,13 +30,14 @@ function inOrder<T>(send: () => Promise<T>): Promise<T> {
   return result;
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "요청을 처리하지 못했습니다.");
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : "요청을 처리하지 못했습니다.");
 
 export const usePresenceStore = create<PresenceState>()(
   persist(
     (set, get) => ({
       memberId: undefined,
-      stack: null,
+      role: null,
+      stacks: [],
       members: [],
       error: "",
       loadMember: async () => {
@@ -45,18 +48,21 @@ export const usePresenceStore = create<PresenceState>()(
           set({ error: messageOf(error) });
         }
       },
-      setStack: (stack) => set({ stack }),
+      // 역할을 바꾸면 스택은 새로 고름. 이미 고른 역할을 다시 누르면 그대로 둠
+      setRole: (role) => set((state) => (state.role === role ? state : { role, stacks: [] })),
+      toggleStack: (stack) =>
+        set(({ stacks }) => ({ stacks: stacks.includes(stack) ? stacks.filter((id) => id !== stack) : [...stacks, stack] })),
       enter: async (place) => {
         try {
-          const { members } = await inOrder(() => api<Presence>("/workshop/presence", { place, stack: get().stack }));
+          const { members } = await inOrder(() => api<Presence>("/workshop/presence", { place, role: get().role, stacks: get().stacks }));
           set({ members, error: "" });
         } catch (error) {
           set({ error: messageOf(error) });
         }
       },
-      reset: () => set({ memberId: undefined, stack: null, members: [], error: "" }),
+      reset: () => set({ memberId: undefined, role: null, stacks: [], members: [], error: "" }),
     }),
-    { name: "team-stack", storage: createJSONStorage(() => sessionStorage), partialize: ({ stack }) => ({ stack }) },
+    { name: "team-role", storage: createJSONStorage(() => sessionStorage), partialize: ({ role, stacks }) => ({ role, stacks }) },
   ),
 );
 

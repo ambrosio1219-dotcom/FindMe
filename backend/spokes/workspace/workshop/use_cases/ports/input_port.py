@@ -2,7 +2,7 @@
 # 구현은 use_cases/interactors/workshop_interactor.py에 있다. email은 로그인한 사람의 이메일
 from abc import ABC, abstractmethod
 
-from ..dtos.workshop_dto import Presence, PresenceRequest, WorkshopMembership
+from ..dtos.workshop_dto import ChatMessages, ChatRequest, Presence, PresenceRequest, WorkshopMembership
 
 
 class NotWorkshopMemberError(Exception):
@@ -29,4 +29,14 @@ class InputPort(ABC):
     # 지금 있는 팀원 (관리자 사무실용)
     @abstractmethod
     async def list_present(self, token: str) -> Presence:
+        ...
+
+    # [추가 12/24] 작업장 채팅의 최근 글. 팀원이 아니면 NotWorkshopMemberError
+    @abstractmethod
+    async def list_messages(self, token: str, email: str) -> ChatMessages:
+        ...
+
+    # [추가 12/24] 글을 남기고 최근 글을 돌려받는다. 팀원이 아니면 NotWorkshopMemberError
+    @abstractmethod
+    async def send_message(self, token: str, email: str, request: ChatRequest) -> ChatMessages:
         ...

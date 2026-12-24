@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "cn";
 
 import { MEMBERS } from "@/components/lounge-members";
-import { stackOf } from "@/components/workshop-stacks";
+import { roleOf, stackNames } from "@/components/workshop-roles";
 import { api } from "@/lib/api";
 import type { Presence, PresentMember } from "@/lib/presence-store";
 
@@ -64,7 +64,8 @@ export function TeamPresenceCard({ className }: { className?: string }) {
               <span className="font-semibold">{member.name}</span>
               <span className="ml-auto truncate text-muted-foreground">
                 {member.place === "workshop" ? "작업장" : "라운지"}
-                {member.stack && ` · ${stackOf(member.stack).name}`}
+                {member.role && ` · ${roleOf(member.role).name}`}
+                {member.stacks.length > 0 && ` · ${stackNames(member.stacks)}`}
               </span>
             </li>
           ))}

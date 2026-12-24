@@ -6,7 +6,7 @@ from ..dtos.login_dto import CodeCredentials, CodeRequest, Credentials, LoginUse
 
 
 class LoginFailedError(Exception):
-    """이메일 또는 비밀번호(메일로 받은 코드)가 틀림"""
+    """이메일 또는 비밀번호(메일로 받은 코드)가 틀림. 구글을 연결한 계정이 비밀번호로 들어오려 할 때도 같다"""
 
 
 class CodeSendError(Exception):

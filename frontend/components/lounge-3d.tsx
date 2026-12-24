@@ -4,55 +4,55 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 
-import { CIRCLES, FLOOR_HALF, LOUNGE_MAP, LOUNGE_SEATS, MEMBER_CIRCLE, MEMBER_MAP, MEMBER_SEATS } from "@/components/lounge-map";
+import { FLOOR_HALF, LOUNGE_MAP, MEMBER_CIRCLE, MEMBER_MAP, MEMBER_SEATS, ROLE_SEATS } from "@/components/lounge-map";
 import { MEMBERS } from "@/components/lounge-members";
 import { LABEL_HEIGHT, LabelTracker, Plant, STAND_RISE, VIEW_OFFSET, Worker, fitView, type Look, type Vec3 } from "@/components/office-3d";
 import { createRoomMotion, standing, stepRoom, type RoomMotion } from "@/components/office-motion";
-import { STACKS, STACK_GROUPS, type Headwear, type Stack } from "@/components/workshop-stacks";
+import { ROLES, type Headwear, type Role } from "@/components/workshop-roles";
 import type { PresentMember } from "@/lib/presence-store";
 
 // [추가 12/22] 라운지 3D 장면 (components/lounge.tsx가 next/dynamic으로 브라우저에서만 불러옴)
 // 캐릭터 도형·이름표 옮기기는 관리자 사무실(office-3d.tsx)과 같은 것을 쓰고, 넓은 방·가구·머리 장식만 여기서 만든다
-// 어디에 앉고 어디로 걷는지는 lounge-map.ts, 스택 캐릭터는 workshop-stacks.ts, 팀원 모습은 lounge-members.ts
-// [수정 12/23] 캐릭터 18명은 기술 스택이 되고, 팀원은 들어와 있는 동안만 앞쪽 가운데 카펫에 나타난다
+// 어디에 앉고 어디로 걷는지는 lounge-map.ts, 역할 캐릭터는 workshop-roles.ts, 팀원 모습은 lounge-members.ts
+// [수정 12/24] 캐릭터는 역할 6명이고, 팀원은 들어와 있는 동안만 한가운데 카펫에 나타난다
 
 const HAT_ROOM = 0.42; // 모자를 쓴 만큼 이름표를 올림
 const WALL = 0.2;
 const WALL_HEIGHT = 2.2;
 const [HALF_X, HALF_Z] = FLOOR_HALF;
 const MEMBER_SHIRT = "#34d399";
-const STACK_LOOKS: Look[] = STACKS.map(({ hair, hairStyle, group }) => ({
+const ROLE_LOOKS: Look[] = ROLES.map(({ hair, hairStyle, shirt, headwear, accent }) => ({
   hair,
   hairStyle,
-  shirt: group.shirt,
-  headwear: <HeadwearShape kind={group.headwear} color={group.accent} />,
+  shirt,
+  headwear: <HeadwearShape kind={headwear} color={accent} />,
 }));
 const MEMBER_LOOKS: Look[] = MEMBERS.map(({ hair, hairStyle }) => ({ hair, hairStyle, shirt: MEMBER_SHIRT }));
 
 export function Lounge3D({
   members,
   onSelect,
-  renderStack,
+  renderRole,
   renderMember,
 }: {
   members: PresentMember[]; // 지금 들어와 있는 팀원
-  onSelect: (stack: Stack) => void; // 스택 캐릭터를 누름
-  renderStack: (stack: Stack) => ReactNode;
+  onSelect: (role: Role) => void; // 역할 캐릭터를 누름
+  renderRole: (role: Role) => ReactNode;
   renderMember: (member: PresentMember) => ReactNode;
 }) {
   // 움직임 줄이기를 켠 사용자에게는 앉은 자세로 멈춰 있는 장면을 보여 준다 (관리자 사무실과 같음)
   const [reduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [stackMotion] = useState(() => createRoomMotion("lounge", STACKS.map(({ name }) => ({ name, status: "ready" })), LOUNGE_MAP));
+  const [roleMotion] = useState(() => createRoomMotion("lounge", ROLES.map(({ name }) => ({ name, status: "ready" })), LOUNGE_MAP));
   const [memberMotion] = useState(() => createRoomMotion("team", MEMBERS.map(({ id }) => ({ name: `member ${id}`, status: "ready" })), MEMBER_MAP));
   const labelsRef = useRef<(HTMLDivElement | null)[]>([]);
-  // 이름표 번호: 스택 0~17, 그 뒤는 팀원 자리 순서대로
-  const actors = [...stackMotion.actors, ...memberMotion.actors];
+  // 이름표 번호: 역할 0~5, 그 뒤는 팀원 자리 순서대로
+  const actors = [...roleMotion.actors, ...memberMotion.actors];
   const present = MEMBERS.map(({ id }) => members.find((member) => member.member_id === id));
 
   const anchorOf = (index: number): Vec3 => {
     const actor = actors[index];
-    if (index >= STACKS.length && !present[index - STACKS.length]) return [0, -1000, 0]; // 없는 팀원이 남의 이름표를 밀지 않게
-    return [actor.x, LABEL_HEIGHT + (index < STACKS.length ? HAT_ROOM : 0) + standing(actor) * STAND_RISE, actor.z];
+    if (index >= ROLES.length && !present[index - ROLES.length]) return [0, -1000, 0]; // 없는 팀원이 남의 이름표를 밀지 않게
+    return [actor.x, LABEL_HEIGHT + (index < ROLES.length ? HAT_ROOM : 0) + standing(actor) * STAND_RISE, actor.z];
   };
 
   return (
@@ -80,17 +80,17 @@ export function Lounge3D({
           shadow-camera-far={70}
         />
         <LoungeCamera />
-        <Motion motion={stackMotion} />
+        <Motion motion={roleMotion} />
         <Motion motion={memberMotion} />
         <LoungeRoom />
-        {STACKS.map((stack, index) => (
+        {ROLES.map((role, index) => (
           <Worker
-            key={stack.id}
-            actor={stackMotion.actors[index]}
+            key={role.id}
+            actor={roleMotion.actors[index]}
             waiting={false}
-            look={STACK_LOOKS[index]}
+            look={ROLE_LOOKS[index]}
             phase={index * 1.7}
-            onClick={() => onSelect(stack)}
+            onClick={() => onSelect(role)}
           />
         ))}
         {present.map((member, index) => member && (
@@ -106,11 +106,11 @@ export function Lounge3D({
         <LabelTracker labelsRef={labelsRef} count={actors.length} anchorOf={anchorOf} spread />
       </Canvas>
       {actors.map((_, index) => {
-        const member = present[index - STACKS.length];
-        if (index >= STACKS.length && !member) return null;
+        const member = present[index - ROLES.length];
+        if (index >= ROLES.length && !member) return null;
         return (
           <div key={index} ref={(element) => { labelsRef.current[index] = element; }} className="pointer-events-none invisible absolute top-0 left-0 z-10">
-            {member ? renderMember(member) : renderStack(STACKS[index])}
+            {member ? renderMember(member) : renderRole(ROLES[index])}
           </div>
         );
       })}
@@ -151,13 +151,16 @@ function LoungeRoom() {
       <Wall length={HALF_X * 2} position={[0, 0, -HALF_Z + WALL / 2]} windows={[-3.4, 3.2]} />
       <Wall length={HALF_Z * 2} position={[-HALF_X + WALL / 2, 0, 0]} turned windows={[-4.6, 0, 4.6]} />
 
-      {CIRCLES.map(({ x, z }, index) => (
-        <Carpet key={STACK_GROUPS[index].name} x={x} z={z} color={STACK_GROUPS[index].rug} />
+      {ROLE_SEATS.map(({ x, z }, index) => (
+        <group key={ROLES[index].id}>
+          <Carpet x={x} z={z} radius={1.35} color={ROLES[index].rug} />
+          <Pouf x={x} z={z} color={ROLES[index].shirt} />
+        </group>
       ))}
-      <Carpet x={MEMBER_CIRCLE.x} z={MEMBER_CIRCLE.z} color="#a7f3d0" />
-      {LOUNGE_SEATS.map((seat, index) => (
-        <Pouf key={STACKS[index].id} x={seat.x} z={seat.z} color={STACKS[index].group.shirt} />
-      ))}
+      <Carpet x={MEMBER_CIRCLE.x} z={MEMBER_CIRCLE.z} radius={2.3} color="#a7f3d0" />
+      <group position={[MEMBER_CIRCLE.x, 0, MEMBER_CIRCLE.z]}>
+        <RoundTable radius={0.5} height={0.42} />
+      </group>
       {MEMBER_SEATS.map((seat, index) => (
         <Pouf key={MEMBERS[index].id} x={seat.x} z={seat.z} color="#ffffff" />
       ))}
@@ -175,15 +178,12 @@ function LoungeRoom() {
   );
 }
 
-function Carpet({ x, z, color }: { x: number; z: number; color: string }) {
+function Carpet({ x, z, radius, color }: { x: number; z: number; radius: number; color: string }) {
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.012, 0]} receiveShadow>
-        <cylinderGeometry args={[2.3, 2.3, 0.024, 48]} />
-        <meshStandardMaterial color={color} roughness={1} />
-      </mesh>
-      <RoundTable radius={0.5} height={0.42} />
-    </group>
+    <mesh position={[x, 0.012, z]} receiveShadow>
+      <cylinderGeometry args={[radius, radius, 0.024, 48]} />
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
   );
 }
 
@@ -312,12 +312,29 @@ function Sofa({ position }: { position: Vec3 }) {
   );
 }
 
-// 분야별 머리 장식 (머리 가운데가 원점, 앞 = +z)
+// 역할별 머리 장식 (머리 가운데가 원점, 앞 = +z)
 function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
   const main = <meshStandardMaterial color={color} roughness={0.75} />;
 
   switch (kind) {
-    case "wizard": // 데이터·AI: 챙 넓은 고깔모자
+    case "helmet": // 아키텍트: 챙과 가운데 줄이 있는 안전모
+      return (
+        <group position={[0, 0.16, -0.02]}>
+          <mesh castShadow>
+            <sphereGeometry args={[0.44, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            {main}
+          </mesh>
+          <mesh position={[0, 0.01, 0.06]} castShadow>
+            <cylinderGeometry args={[0.52, 0.52, 0.05, 28]} />
+            {main}
+          </mesh>
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <boxGeometry args={[0.1, 0.54, 0.62]} />
+            <meshStandardMaterial color="#ffffff" />
+          </mesh>
+        </group>
+      );
+    case "wizard": // 디벨로퍼: 챙 넓은 고깔모자
       return (
         <group position={[0, 0.24, -0.03]} rotation={[-0.12, 0, 0]}>
           <mesh castShadow>
@@ -334,7 +351,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "nightcap": // 클라우드: 구름 같은 털과 방울이 달린 모자
+    case "nightcap": // 데브옵스: 구름 같은 털과 방울이 달린 모자
       return (
         <group position={[0, 0.2, -0.02]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -351,7 +368,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "scholar": // DB: 학사모와 술
+    case "scholar": // DBA: 학사모와 술
       return (
         <group position={[0, 0.3, -0.02]}>
           <mesh castShadow>
@@ -368,7 +385,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           </mesh>
         </group>
       );
-    case "star": // 프론트·앱: 반짝이는 별 (납작한 팔면체 두 개를 겹침)
+    case "star": // 퍼블리셔: 반짝이는 별 (납작한 팔면체 두 개를 겹침)
       return (
         <group position={[0.2, 0.42, 0.14]} rotation={[-0.3, Math.PI / 8, 0]}>
           {[0, Math.PI / 4].map((turn, index) => (
@@ -379,7 +396,7 @@ function HeadwearShape({ kind, color }: { kind: Headwear; color: string }) {
           ))}
         </group>
       );
-    case "headphones": // 백엔드: 헤드폰
+    case "headphones": // 오퍼레이터: 헤드폰
       return (
         <group>
           <mesh castShadow>

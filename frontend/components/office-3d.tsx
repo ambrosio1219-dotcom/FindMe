@@ -6,7 +6,7 @@ import { RoundedBox, useCursor } from "@react-three/drei";
 import { Matrix4, Vector3, type Group, type Mesh, type MeshStandardMaterial } from "three";
 
 import type { Agent, Room as Team } from "@/components/agent-office-sample";
-import { SEATS, createRoomMotion, legAngles, standing, stepRoom, type Actor, type RoomMotion } from "@/components/office-motion";
+import { SEATS, VIEW_HEADING, createRoomMotion, legAngles, standing, stepRoom, type Actor, type Idle, type RoomMap, type RoomMotion } from "@/components/office-motion";
 
 // [추가 12/21] 관리자 사무실 3D 장면 (components/agent-office.tsx가 next/dynamic으로 브라우저에서만 불러옴)
 // 캐릭터·가구는 모델 파일 없이 둥근 도형을 조합해 코드로 만들고, 상태별 동작도 코드로 움직인다
@@ -25,8 +25,8 @@ import { SEATS, createRoomMotion, legAngles, standing, stepRoom, type Actor, typ
 
 export type SceneMode = "all" | "focus";
 export type Vec3 = [number, number, number];
-// hairStyle이 없으면 자리 번호로 정하고, headwear는 머리에 씌울 장식 (라운지 캐릭터), hand는 손 색 (작업장 로봇. 없으면 살색)
-export type Look = { hair: string; shirt: string; hairStyle?: number; headwear?: ReactNode; hand?: string };
+// hairStyle이 없으면 자리 번호로 정하고, headwear는 머리에 씌울 장식 (라운지 캐릭터), hand는 손 색 (작업장 로봇. 없으면 살색), outfit은 가슴 앞에 붙일 소품 (헤드헌터 넥타이)
+export type Look = { hair: string; shirt: string; hairStyle?: number; headwear?: ReactNode; hand?: string; outfit?: ReactNode };
 
 // 에이전트 이름별 머리카락·옷 색 (agent-office.tsx AGENT_COLORS와 같은 계열)
 const LOOKS: Record<string, Look> = {
@@ -38,6 +38,7 @@ const LOOKS: Record<string, Look> = {
   Kai: { hair: "#60a5fa", shirt: "#bfdbfe" },
   Nova: { hair: "#2dd4bf", shirt: "#99f6e4" },
   Lumi: { hair: "#fb7185", shirt: "#fecdd3" },
+  헤드헌터: { hair: "#2c2b3d", shirt: "#425276", hairStyle: 2, outfit: <Tie /> }, // [추가 12/24] 교수님 사무실의 헤드헌터와 같은 색·단발·넥타이
 };
 const DEFAULT_LOOK: Look = { hair: "#a8a29e", shirt: "#e7e5e4" };
 const SKIN = "#ffdcc5";
@@ -62,6 +63,28 @@ const CAMPUS_OFFSETS: Record<string, Vec3> = {
   "dev-qa": [0, 0, -13], // 화면 오른쪽 위
   "product-design": [0, 0, 13], // 화면 왼쪽 아래
   "ops-admin": [13, 0, 0], // 화면 오른쪽 아래
+};
+// [추가 12/24] 오케스트레이터 지휘석: 가운데 방 앞, 아래 두 방 사이의 빈자리. 5개 방이 차지하는 화면 범위 안이라 전체 보기의 크기가 줄지 않는다
+const STAND_AT: Vec3 = [9.8, 0, 9.8];
+const STAND_RADIUS = 1.5;
+// 책상 없이 서서 관리자(카메라) 쪽을 보며 지휘한다: 팔짱 끼고 살피기 · 이리 오라고 손짓 · 둘러보기 · 손 흔들기. 볼일이 없어서 걸어 다니지 않는다
+const STAND_IDLE: Idle = {
+  choices: [
+    { action: "shift", weight: 3, seconds: [3, 4.5] },
+    { action: "beckon", weight: 3, seconds: [1.8, 2.4] },
+    { action: "look", weight: 2, seconds: [2.5, 4] },
+    { action: "wave", weight: 1, seconds: [2.2, 3] },
+  ],
+  turns: [2, 3],
+  first: "shift",
+  expecting: "look",
+};
+const STAND_MAP: RoomMap = {
+  seats: [{ x: 0, z: 0, heading: VIEW_HEADING }],
+  nodes: { seat0: [0, 0] },
+  links: [],
+  errands: {},
+  idle: { ready: STAND_IDLE, working: STAND_IDLE, waiting: STAND_IDLE },
 };
 const ROOM_HALF = 4.75; // 바닥 한 변의 절반
 const CONTENT_TOP = 2.3; // 카메라를 맞출 때 볼 높이 (화이트보드 위 끝쯤)
@@ -95,19 +118,23 @@ const LEAVES: [number, number, number, number][] = [
 
 export function Office3D({
   rooms,
+  orchestrator,
   selectedRoomId,
   mode,
   onSelectRoom,
   renderAgentLabel,
   renderRoomBadge,
+  renderOrchestratorLabel,
   clickActionOf,
 }: {
   rooms: Team[];
+  orchestrator: Agent; // 팀에 속하지 않고 지휘석에 서는 에이전트
   selectedRoomId: string;
   mode: SceneMode;
   onSelectRoom: (roomId: string) => void; // 방을 누르면 그 팀을 focus로 본다
   renderAgentLabel: (agent: Agent, index: number) => ReactNode;
   renderRoomBadge: (room: Team, index: number) => ReactNode;
+  renderOrchestratorLabel: () => ReactNode;
   clickActionOf: (agent: Agent) => (() => void) | undefined; // 누를 수 있는 캐릭터면 누를 때 할 일, 아니면 undefined
 }) {
   // 움직임 줄이기를 켠 사용자는 장면을 필요할 때만 그리고, 카메라도 미끄러지지 않고 바로 옮긴다 (브라우저에서만 불러오는 파일이라 window를 바로 씀)
@@ -119,11 +146,17 @@ export function Office3D({
   // [추가 12/22] 방마다 캐릭터 움직임. 보기 방식을 바꿔도 이어지도록 여기서 한 번만 만들고, 값은 OfficeUnit이 매 장면 바꾼다 (React 상태로 갱신하지 않음)
   const [motions] = useState(() => new Map(rooms.map((room) => [room.id, createRoomMotion(room.id, room.agents)])));
   const actors = motions.get(selected.id)?.actors ?? [];
+  const [standMotion] = useState(() => {
+    const motion = createRoomMotion("stand", [orchestrator], STAND_MAP);
+    motion.actors[0].sit = 0; // 앉지 않고 처음부터 서 있음
+    return motion;
+  });
 
-  // 화면에 띄울 표 (겹치지 않게 보기 방식마다 하나만): 전체 보기는 방마다 팀 배지, 한 팀 보기는 그 팀 에이전트 이름표
+  // 화면에 띄울 표 (겹치지 않게 보기 방식마다 하나만): 전체 보기는 방마다 팀 배지와 맨 뒤에 오케스트레이터 이름표, 한 팀 보기는 그 팀 에이전트 이름표
   // [수정 12/22] 이름표는 걸어 다니는 캐릭터를 따라가도록 매 장면 자리를 다시 묻는다
   const anchorOf = (index: number): Vec3 => {
     if (mode === "all") {
+      if (index === rooms.length) return [STAND_AT[0], LABEL_HEIGHT + STAND_RISE, STAND_AT[2]];
       const [x, , z] = CAMPUS_OFFSETS[rooms[index].id];
       return [x, BADGE_HEIGHT, z];
     }
@@ -172,7 +205,8 @@ export function Office3D({
             clickActionOf={clickActionOf}
           />
         ))}
-        <LabelTracker labelsRef={labelsRef} count={mode === "all" ? rooms.length : actors.length} anchorOf={anchorOf} spread={mode === "focus"} />
+        <OrchestratorStand agent={orchestrator} motion={standMotion} />
+        <LabelTracker labelsRef={labelsRef} count={mode === "all" ? rooms.length + 1 : actors.length} anchorOf={anchorOf} spread={mode === "focus"} />
       </Canvas>
       {/* 팀 배지·이름표: 3D 장면 위에 겹친 보통 화면 요소. 첫 위치를 잡기 전에는 숨겨 둔다 */}
       {mode === "all"
@@ -186,6 +220,11 @@ export function Office3D({
               {renderAgentLabel(agent, index)}
             </div>
           ))}
+      {mode === "all" && (
+        <div ref={(element) => { labelsRef.current[rooms.length] = element; }} className="pointer-events-none invisible absolute top-0 left-0 z-10">
+          {renderOrchestratorLabel()}
+        </div>
+      )}
     </div>
   );
 }
@@ -374,6 +413,29 @@ function OfficeUnit({
           </group>
         );
       })}
+    </group>
+  );
+}
+
+// [추가 12/24] 둥근 지휘석과 그 위에 선 오케스트레이터 (캐릭터는 팀 방과 같은 것을 씀)
+function OrchestratorStand({ agent, motion }: { agent: Agent; motion: RoomMotion }) {
+  const [actor] = motion.actors;
+
+  useFrame(({ frameloop }, delta) => {
+    if (frameloop !== "demand") stepRoom(motion, [agent.status], delta);
+  });
+
+  return (
+    <group position={STAND_AT}>
+      <mesh position={[0, -0.25, 0]} receiveShadow>
+        <cylinderGeometry args={[STAND_RADIUS, STAND_RADIUS, 0.5, 48]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.012, 0]} receiveShadow>
+        <cylinderGeometry args={[STAND_RADIUS - 0.25, STAND_RADIUS - 0.25, 0.024, 48]} />
+        <meshStandardMaterial color="#bfdbfe" roughness={1} />
+      </mesh>
+      <Worker actor={actor} waiting={agent.status === "waiting"} look={LOOKS[agent.name] ?? DEFAULT_LOOK} phase={0} onClick={undefined} />
     </group>
   );
 }
@@ -697,6 +759,7 @@ function Character({ actor, look, phase }: { actor: Actor; look: Look; phase: nu
           <capsuleGeometry args={[0.25, 0.26, 8, 16]} />
           <meshStandardMaterial color={look.shirt} roughness={0.7} />
         </mesh>
+        {look.outfit}
         <group ref={leftArm} position={[-0.31, 1.0, 0]}>
           <Arm color={look.shirt} hand={look.hand} />
         </group>
@@ -752,6 +815,22 @@ function AlertMark({ phase }: { phase: number }) {
       <mesh position={[0, -0.13, 0]}>
         <sphereGeometry args={[0.065, 16, 16]} />
         <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+// [추가 12/24] 넥타이: 가슴 앞의 매듭과 아래로 늘어진 천
+function Tie() {
+  return (
+    <group position={[0, 0.98, 0.25]}>
+      <mesh>
+        <boxGeometry args={[0.1, 0.07, 0.05]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, -0.16, 0.01]}>
+        <boxGeometry args={[0.08, 0.26, 0.03]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.7} />
       </mesh>
     </group>
   );

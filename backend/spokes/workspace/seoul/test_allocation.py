@@ -10,6 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
+import rate_limit
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import ALLOCATION_LIMIT
 from spokes.workspace.seoul.domain.builders.allocation_builder import AllocationBuilder, AllocationConditionError
 from spokes.workspace.seoul.domain.handlers.budget_handler import BudgetHandler
 from spokes.workspace.seoul.domain.handlers.constraint_handler import ConstraintHandler
@@ -51,7 +53,7 @@ def indicators():
 
 @pytest.fixture(scope="module")
 def plan(districts, gains):
-    # 기본 조건(1,000대, 구별 10~150대)의 배분안을 (전략, 기준)마다 한 번만 계산한다. 로그 기준 정수계획법은 20초 넘게 걸린다
+    # 기본 조건(1,000대, 구별 10~150대)의 배분안을 (전략, 기준)마다 한 번만 계산한다
     cache = {}
 
     def allocate(strategy, objective="log_regression"):
@@ -135,6 +137,14 @@ def test_integer_programming_maximizes_each_objective(districts, gains, plan, ob
     totals = {name: effect(request, plan(name, objective)) for name in STRATEGIES}
     assert all(totals["integer_programming"] >= value - 1e-9 for value in totals.values())
     assert totals["integer_programming"] > totals["equal"]
+
+
+@pytest.mark.parametrize("total", [1, 2500, 4999])
+def test_integer_programming_finishes_on_widest_range(districts, gains, total):
+    # [추가 12/23] 화면에서 고를 수 있는 가장 넓은 범위에서도 시간 상한(10초) 안에 최적 배분을 찾는다 (못 찾으면 ValueError)
+    request = build(districts, gains, total, 0, 200)
+    allocated = STRATEGIES["integer_programming"].allocate(request)
+    assert effect(request, allocated) == pytest.approx(effect(request, STRATEGIES["greedy"].allocate(request)), abs=1e-9)
 
 
 def test_arrest_gap_fills_lowest_arrest_rate_first(plan, indicators):
@@ -221,8 +231,8 @@ def test_api_allocation_default():
 
 
 def test_api_allocation_fairness_warning():
-    # A 기준·최대 300대면 정수계획법이 검거율이 가장 낮은 구에 300대(30%)를 줘서 형평성만 미충족으로 알려 준다
-    body = client.post("/seoul/allocation", json={**DEFAULT, "maximum": 300, "strategy": "integer_programming", "objective": "arrest_gap"}).json()
+    # A 기준·최대 200대면 정수계획법이 검거율이 가장 낮은 구에 200대(20%)를 줘서 형평성만 미충족으로 알려 준다
+    body = client.post("/seoul/allocation", json={**DEFAULT, "maximum": 200, "strategy": "integer_programming", "objective": "arrest_gap"}).json()
     assert [check["passed"] for check in body["checks"]] == [True, True, False]
 
 
@@ -249,6 +259,9 @@ def test_api_allocation_matches_professor_rates(strategy):
     ({"strategy": "unknown"}, 422, None),
     ({"strategy": "equal", "objective": "unknown"}, 422, None),
     ({"total": 0, "strategy": "equal"}, 422, None),
+    ({"total": 5001, "strategy": "equal"}, 422, None),  # [추가 12/23] 위쪽 한도 = 화면 슬라이더의 최댓값
+    ({"minimum": 201, "strategy": "equal"}, 422, None),
+    ({"maximum": 201, "strategy": "equal"}, 422, None),
     ({"year": 10000, "strategy": "equal"}, 422, None),
 ])
 def test_api_allocation_errors(change, status, detail):
@@ -256,6 +269,19 @@ def test_api_allocation_errors(change, status, detail):
     assert response.status_code == status
     if detail:
         assert detail in response.json()["detail"]
+
+
+def test_api_allocation_is_limited(monkeypatch):
+    # [추가 12/23] 계산은 모두 합쳐 10분에 60번까지 (rate_limit.py)
+    now = [1_000_000.0]
+    monkeypatch.setattr(rate_limit, "time", lambda: now[0])
+    ALLOCATION_LIMIT.used.clear()
+    body = {**DEFAULT, "strategy": "equal"}
+    assert [client.post("/seoul/allocation", json=body).status_code for _ in range(60)] == [200] * 60
+    response = client.post("/seoul/allocation", json=body)
+    assert response.status_code == 429 and "잠시 후" in response.json()["detail"]
+    now[0] += 10 * 60
+    assert client.post("/seoul/allocation", json=body).status_code == 200  # 10분이 지나면 다시 받는다
 
 
 def test_import_main_does_not_load_scipy():

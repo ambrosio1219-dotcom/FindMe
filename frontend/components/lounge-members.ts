@@ -1,4 +1,4 @@
-// [수정 12/23] 라운지·작업장에 나타나는 우리 팀 5명의 모습 (예전 18명 캐릭터는 기술 스택이 됨 → components/workshop-stacks.ts)
+// [수정 12/23] 라운지·작업장에 나타나는 우리 팀 5명의 모습 (역할 캐릭터 6명은 components/workshop-roles.ts)
 // id는 Supabase users 표 번호와 같다. 이 파일은 누구나 내려받을 수 있는 화면 코드라 이름을 적지 않는다
 // (이름은 백엔드 /workshop/presence가 들어와 있는 팀원 것만 팀원에게 준다)
 

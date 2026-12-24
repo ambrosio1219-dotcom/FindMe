@@ -5,6 +5,8 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
+from rate_limit import RateLimit
+
 from ......domain.builders.allocation_builder import AllocationConditionError
 from ......use_cases.ports.input_port import AllocationUseCase
 from ......use_cases.interactors.allocation_interactor import AllocationInteractor
@@ -16,10 +18,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/seoul")
 # 라우터(바깥)가 인터랙터에 저장소(출력 어댑터)를 끼워 조립한다
 seoul_service: AllocationUseCase = AllocationInteractor(SeoulFileRepository())
+# [추가 12/23] 로그인 없이 누구나 부를 수 있는 무거운 계산이라, 모두 합쳐 10분에 60번까지만 계산한다
+ALLOCATION_LIMIT = RateLimit(limit=60, seconds=10 * 60, message="지금은 계산 요청이 많아요. 잠시 후 다시 시도해 주세요.")
 
 
 @router.post("/allocation", response_model=AllocationResult)
 def post_allocation(params: AllocationParams):
+    ALLOCATION_LIMIT.use()
     try:
         return seoul_service.allocate(**params.model_dump())
     except AllocationConditionError as error:

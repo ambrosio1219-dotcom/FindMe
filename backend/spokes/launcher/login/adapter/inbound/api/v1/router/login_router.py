@@ -64,7 +64,8 @@ async def login(data: Credentials, response: Response) -> LoginUser:
     try:
         token, lifetime, user = await login_service.login(data)
     except LoginFailedError as error:
-        raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.") from error
+        # [수정 12/23] 구글을 연결한 계정은 비밀번호로 들어올 수 없다. 어느 쪽인지 알려 주지 않고 같은 문구로 답한다
+        raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요. Google을 연결한 계정은 \"Google로 로그인\"을 눌러 주세요.") from error
     set_login_cookie(response, token, lifetime)
     return user
 

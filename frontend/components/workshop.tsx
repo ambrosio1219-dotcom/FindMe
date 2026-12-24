@@ -9,13 +9,15 @@ import { cn } from "cn";
 import { MEMBERS } from "@/components/lounge-members";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WorkshopSidebar } from "@/components/workshop-chat";
 import { ROOMS, occupantsOf, type Occupant } from "@/components/workshop-rooms";
-import { stackOf } from "@/components/workshop-stacks";
+import { stackNames } from "@/components/workshop-roles";
 import { usePresenceStore, type PresentMember } from "@/lib/presence-store";
 
 // [추가 12/23] 작업장 (app/workshop/page.tsx): 프로젝트실 4개의 3D 장면, 오른쪽(좁은 화면은 아래)에 방별 구성원 목록
-// 라운지에서 고른 스택으로 역할이 정해지고, 방마다 AI가 나머지 자리를 채운다 (workshop-rooms.ts occupantsOf)
+// 라운지에서 고른 역할을 맡고, 방마다 AI가 나머지 자리를 채운다 (workshop-rooms.ts occupantsOf)
 // [수정 12/23] 가운데 내 자리와 픽셀 그림을 없애고, 5명 모두 같은 크기의 자리에 앉는 3D 장면으로 바꿈
+// [수정 12/24] 오른쪽 칸을 팀 채팅과 구성원 목록 탭으로 바꿈 (components/workshop-chat.tsx)
 // 팀원은 작업장에 들어와 있는 동안만 자기 자리에 나타난다. 할 일은 프로젝트가 정해지면 넣을 자리
 
 const Workshop3D = dynamic(() => import("@/components/workshop-3d").then((module) => module.Workshop3D), {
@@ -31,18 +33,18 @@ function showCenter(element: HTMLDivElement | null) {
 }
 
 export function Workshop() {
-  const { memberId, stack, members } = usePresenceStore();
+  const { memberId, role, stacks, members } = usePresenceStore();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const toggle = (id: number) => setSelectedId((current) => (current === id ? null : id));
 
-  if (!stack || !members.some((member) => member.member_id === memberId)) {
+  if (!role || !members.some((member) => member.member_id === memberId)) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/70 p-6 text-center font-sans">
-        {stack ? (
+        {role ? (
           <p role="status" className="text-muted-foreground">작업장을 불러오는 중…</p>
         ) : (
           <>
-            <p>라운지에서 기술 스택을 먼저 골라 주세요.</p>
+            <p>라운지에서 역할을 먼저 골라 주세요.</p>
             <Button asChild size="sm">
               <Link href="/lounge">라운지로 가기</Link>
             </Button>
@@ -51,8 +53,8 @@ export function Workshop() {
       </main>
     );
   }
-  // 방금 들어온 것과 고른 스택은 서버 답을 기다리지 않고 바로 보여 줌
-  const present = members.map((member): PresentMember => (member.member_id === memberId ? { ...member, place: "workshop", stack } : member));
+  // 방금 들어온 것과 고른 역할·스택은 서버 답을 기다리지 않고 바로 보여 줌
+  const present = members.map((member): PresentMember => (member.member_id === memberId ? { ...member, place: "workshop", role, stacks } : member));
   const occupants = ROOMS.map((room) => occupantsOf(room, present));
   const nameOf = ({ member }: Occupant) => (member ? `${member.name}${member.member_id === memberId ? " (나)" : ""}` : "AI");
 
@@ -66,12 +68,12 @@ export function Workshop() {
                 작업장
                 <Badge variant="secondary">접속 {members.length} / {MEMBERS.length}</Badge>
               </h1>
-              <p className="text-sm text-muted-foreground">고른 스택의 역할은 내가, 나머지 세 역할은 AI가 맡아요.</p>
+              <p className="text-sm text-muted-foreground">고른 역할은 내가, 나머지 자리는 AI가 맡아요.</p>
             </div>
             <Button asChild variant="outline" size="sm">
               <Link href="/lounge">
                 <ArrowLeft aria-hidden="true" />
-                라운지에서 스택 바꾸기
+                라운지에서 역할 바꾸기
               </Link>
             </Button>
           </header>
@@ -105,8 +107,8 @@ export function Workshop() {
                           : "border-amber-900/40 bg-amber-50 text-stone-900",
                     )}
                   >
-                    {nameOf(occupant)} · {occupant.role.code}
-                    <span className="block font-medium">{occupant.role.label}</span>
+                    {nameOf(occupant)}
+                    <span className="block font-medium">{occupant.role.name}</span>
                   </span>
                 )}
               />
@@ -114,7 +116,7 @@ export function Workshop() {
           </div>
         </section>
 
-        <aside aria-label="방별 구성원" className="grid min-h-0 content-start gap-3 overflow-y-auto rounded-2xl border bg-background p-3 shadow-sm sm:grid-cols-2 xl:grid-cols-1">
+        <WorkshopSidebar memberId={memberId}>
           {ROOMS.map((room, index) => (
             <section
               key={room.id}
@@ -133,12 +135,11 @@ export function Workshop() {
               <ul className="mt-1 grid gap-0.5 px-1 text-xs">
                 {occupants[index].map((occupant, seat) => (
                   <li key={seat} className="flex min-h-6 items-center justify-between gap-2">
-                    <span className="shrink-0">
-                      <span className="font-semibold">{occupant.role.code}</span> <span className="text-muted-foreground">{occupant.role.label}</span>
-                    </span>
-                    {occupant.member?.stack ? (
+                    <span className="shrink-0 font-semibold">{occupant.role.name}</span>
+                    {occupant.member ? (
                       <span className="text-right">
-                        <span className="font-semibold">{nameOf(occupant)}</span> <span className="text-muted-foreground">{stackOf(occupant.member.stack).name}</span>
+                        <span className="font-semibold">{nameOf(occupant)}</span>
+                        {occupant.member.stacks.length > 0 && <span className="block text-muted-foreground">{stackNames(occupant.member.stacks)}</span>}
                       </span>
                     ) : (
                       <Badge variant="secondary">AI</Badge>
@@ -153,7 +154,7 @@ export function Workshop() {
                 ))}
             </section>
           ))}
-        </aside>
+        </WorkshopSidebar>
       </div>
     </main>
   );

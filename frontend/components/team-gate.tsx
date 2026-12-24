@@ -11,10 +11,10 @@ import { leaveTeam, leaveTeamNow, usePresenceStore, type Place } from "@/lib/pre
 const BEAT_MS = 10_000; // 이 간격으로 알리면서 다른 팀원 소식도 받음
 
 export function TeamGate({ page, children }: { page: string; children: ReactNode }) {
-  const { memberId, stack, error, loadMember, enter } = usePresenceStore();
+  const { memberId, role, stacks, error, loadMember, enter } = usePresenceStore();
   const isMember = typeof memberId === "number";
-  // 스택을 고르지 않고 작업장 주소로 바로 오면 아직 라운지에 있는 것으로 본다
-  const place: Place = page === "/workshop" && stack ? "workshop" : "lounge";
+  // 역할을 고르지 않고 작업장 주소로 바로 오면 아직 라운지에 있는 것으로 본다
+  const place: Place = page === "/workshop" && role ? "workshop" : "lounge";
 
   useEffect(() => {
     if (!isMember) return;
@@ -41,7 +41,7 @@ export function TeamGate({ page, children }: { page: string; children: ReactNode
       document.removeEventListener("visibilitychange", comeBack);
       window.removeEventListener("pageshow", comeBack);
     };
-  }, [isMember, place, stack, enter]);
+  }, [isMember, place, role, stacks, enter]);
 
   if (isMember) {
     return (

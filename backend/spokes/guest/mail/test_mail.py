@@ -8,9 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
+import rate_limit
 from spokes.guest.mail.adapter.outbound.gateway import resend_mail_gateway
 from spokes.guest.mail.adapter.outbound.gateway.resend_mail_gateway import MAIL_FROM, RESEND_URL
-from spokes.guest.mail.use_cases.interactors.mail_interactor import MAIL_TO, MAX_TOTAL_BYTES
+from spokes.guest.mail.use_cases.interactors.mail_interactor import MAIL_LIMIT, MAIL_TO, MAX_TOTAL_BYTES
 
 ORIGIN = {"Origin": "http://127.0.0.1:5173"}  # 메일 라우터에는 require_frontend가 걸려 있다
 FORM = {"reply_to": "user@example.com", "message": "안녕하세요. 문의드립니다."}
@@ -19,6 +20,7 @@ REAL_ASYNC_CLIENT = httpx.AsyncClient
 
 @pytest.fixture
 def client():
+    MAIL_LIMIT.used.clear()  # [추가 12/23] 횟수 제한은 테스트마다 0부터 센다
     return TestClient(main.app)
 
 
@@ -150,3 +152,19 @@ def test_resend_unreachable(client, resend):
 def test_requires_frontend(client, resend, headers):
     assert client.post("/send-email", headers=headers, data=FORM).status_code == 403
     assert resend["requests"] == []
+
+
+# [추가 12/23] 문의는 모두 합쳐 하루 20통까지. 보내지 않은 요청(첨부 오류)은 세지 않고, 한도를 넘으면 Resend를 부르지 않는다
+def test_daily_limit(client, resend, monkeypatch):
+    now = [1_000_000.0]
+    monkeypatch.setattr(rate_limit, "time", lambda: now[0])
+    wrong_file = [("files", ("setup.exe", b"x", "application/octet-stream"))]
+    for index in range(20):
+        form = {**FORM, "reply_to": f"user{index}@example.com"}  # 이메일을 바꿔도 합쳐서 센다
+        assert client.post("/send-email", headers=ORIGIN, data=form, files=wrong_file).status_code == 400
+        assert client.post("/send-email", headers=ORIGIN, data=form).status_code == 200
+    response = client.post("/send-email", headers=ORIGIN, data=FORM)
+    assert response.status_code == 429 and "직접 보내" in response.json()["detail"]
+    assert len(resend["requests"]) == 20
+    now[0] += 24 * 60 * 60
+    assert client.post("/send-email", headers=ORIGIN, data=FORM).status_code == 200  # 하루가 지나면 다시 받는다

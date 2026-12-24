@@ -4,6 +4,8 @@ import base64
 import os
 from pathlib import Path
 
+from rate_limit import RateLimit
+
 from ..dtos.mail_dto import MailRequest, MailResult
 from ..ports.input_port import AttachedFile, AttachmentError, InputPort
 from ..ports.output_port import OutputPort
@@ -15,6 +17,8 @@ ALLOWED_EXTENSIONS = {  # 이미지 또는 PDF·TXT·DOC·HWP (프론트 파일 
     ".jpg", ".jpeg", ".png", ".gif", ".webp",
     ".pdf", ".txt", ".doc", ".docx", ".hwp", ".hwpx",
 }
+# [추가 12/23] 문의는 모두 합쳐 하루 20통까지. 메일 서비스의 하루 한도를 로그인 코드 메일과 같이 쓰므로 문의가 다 쓰지 않게 한다
+MAIL_LIMIT = RateLimit(limit=20, seconds=24 * 60 * 60, message="오늘은 문의 메일을 더 보낼 수 없어요. 주소를 복사해 직접 보내 주세요.")
 
 
 class MailInteractor(InputPort):
@@ -31,6 +35,7 @@ class MailInteractor(InputPort):
         if admin_email:
             recipients.append(admin_email)
 
+        MAIL_LIMIT.use()  # 형식·첨부가 틀린 요청은 세지 않는다
         await self.mail_gateway.send_mail(
             to=recipients,
             reply_to=request.reply_to,

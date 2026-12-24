@@ -19,6 +19,7 @@ import {
   Keyboard,
   Mail,
   MoreVertical,
+  Network,
   Palette,
   Paperclip,
   Plus,
@@ -41,6 +42,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   GAMER,
   MAIL_MANAGER,
+  ORCHESTRATOR,
   PERSONA_MANAGER,
   PERSONA_PATH,
   ROOMS,
@@ -61,6 +63,7 @@ import {
 // [추가 12/18] 메일함: 왼쪽 아이콘 줄(큰 화면)이나 채팅방 목록의 메일함 카드를 누르면 사무실 자리에 메일함(components/mail-inbox.tsx)이 나옴
 // [추가 12/21] 가운데 3D는 5개 팀 사무실을 한 장면에 십자로 놓음. 처음엔 전체 라운지(all)로 5팀을 다 보여 주고,
 //   팀(목록 카드·3D 방·팀 배지)을 누르면 그 팀으로 확대(focus), 라운지 카드나 아래 "라운지" 버튼으로 전체 보기로 돌아옴
+// [추가 12/24] 전체 라운지 앞쪽 지휘석에 오케스트레이터(헤드헌터)가 있음. 라운지에서 건네는 말은 헤드헌터가 받는 자리 (입력창 @이름, 아직 준비 중)
 
 // [추가 12/23] report = 게이머(Kai)를 눌러 연 메일함. 가장 최근 "[개발 보고]" 메일이 바로 열린다
 type View = "office" | "mail" | "report";
@@ -113,7 +116,7 @@ const Office3D = dynamic(() => import("@/components/office-3d").then((module) =>
   ),
 });
 
-const AGENT_TOTAL = new Set(ROOMS.flatMap((room) => room.agents.map((agent) => agent.name))).size;
+const AGENT_TOTAL = new Set([ORCHESTRATOR, ...ROOMS.flatMap((room) => room.agents)].map((agent) => agent.name)).size;
 const MAIL_MANAGER_AGENT = ROOMS.flatMap((room) => room.agents).find((agent) => agent.name === MAIL_MANAGER);
 
 function colorOf(name: string) {
@@ -356,6 +359,7 @@ function OfficeScene({
   const router = useRouter();
   const leader = room.agents[0];
   const all = mode === "all";
+  const listener = all ? ORCHESTRATOR : leader; // 입력창의 말을 받을 에이전트: 라운지에서는 오케스트레이터, 한 팀에서는 그 팀 담당
   // 누를 수 있는 캐릭터: 페르소나 관리자는 페르소나 관리 페이지로, 메일 관리자는 메일함으로 ([추가 12/22]), 게이머는 최근 개발 보고로 ([추가 12/23])
   const clickActionOf = (agent: Agent) => {
     if (agent.name === PERSONA_MANAGER) return () => router.push(PERSONA_PATH);
@@ -388,6 +392,7 @@ function OfficeScene({
         <div className="relative isolate h-full min-h-[440px] min-w-[600px]">
           <Office3D
             rooms={ROOMS}
+            orchestrator={ORCHESTRATOR}
             selectedRoomId={room.id}
             mode={mode}
             onSelectRoom={onSelectRoom}
@@ -397,6 +402,7 @@ function OfficeScene({
             renderRoomBadge={(item, index) => (
               <RoomBadge room={item} index={index} selected={item.id === room.id} onSelect={() => onSelectRoom(item.id)} />
             )}
+            renderOrchestratorLabel={() => <OrchestratorLabel />}
             clickActionOf={clickActionOf}
           />
           {/* 승인 요청 카드는 한 팀을 볼 때만 (전체 보기에서는 방들을 가리지 않게 숨기고, 팀 배지의 빨간 점으로 알림) */}
@@ -428,10 +434,10 @@ function OfficeScene({
       </div>
 
       <div className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-full border bg-background py-1.5 pr-2 pl-3 shadow-sm">
-        <Badge className="shrink-0 rounded-full bg-foreground text-background">@{leader.name}</Badge>
+        <Badge className="shrink-0 rounded-full bg-foreground text-background">@{listener.name}</Badge>
         <Input
           disabled
-          aria-label={`${leader.name}에게 보낼 메시지`}
+          aria-label={`${listener.name}에게 보낼 메시지`}
           placeholder="무엇이든 말해 보세요 — 에이전트가 실제로 답합니다 (준비 중)"
           className="h-8 border-0 bg-transparent shadow-none focus-visible:ring-0 disabled:opacity-100"
         />
@@ -463,6 +469,19 @@ function RoomBadge({ room, index, selected, onSelect }: { room: Room; index: num
       <Icon className={cn("size-3.5", ROOM_ICON_COLORS[index])} aria-hidden="true" />
       {room.name}
     </button>
+  );
+}
+
+// [추가 12/24] 전체 보기에서 지휘석의 오케스트레이터 머리 위에 붙는 이름표 (팀 배지와 달리 누르는 것이 아님)
+function OrchestratorLabel() {
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-link bg-background/95 px-2.5 py-1 text-xs leading-tight whitespace-nowrap shadow-sm">
+      <span className="flex items-center gap-1 font-semibold">
+        <Network className="size-3.5 text-link" aria-hidden="true" />
+        {ORCHESTRATOR.name}
+      </span>
+      <span className="text-[10px] text-muted-foreground">{ORCHESTRATOR.role}</span>
+    </div>
   );
 }
 

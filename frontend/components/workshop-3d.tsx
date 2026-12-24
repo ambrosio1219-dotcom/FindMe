@@ -8,7 +8,7 @@ import { MEMBERS } from "@/components/lounge-members";
 import { Chair, Desk, HOVER_OUTLINE, LabelTracker, Plant, SELECTED_OUTLINE, VIEW_OFFSET, Worker, fitView, type Look, type Vec3 } from "@/components/office-3d";
 import { DESK, createRoomMotion, stepRoom, type RoomMap } from "@/components/office-motion";
 import { ROOMS, SEATS, type Occupant, type WorkshopRoom } from "@/components/workshop-rooms";
-import { ROLES } from "@/components/workshop-stacks";
+import { ROLES } from "@/components/workshop-roles";
 
 // [추가 12/23] 작업장 3D 장면 (components/workshop.tsx가 next/dynamic으로 브라우저에서만 불러옴). 예전 픽셀 그림(workshop-floor.tsx)을 대신함
 // 캐릭터·책상·의자·화분·이름표 옮기기는 관리자 사무실(office-3d.tsx)과 같은 것을 쓰고, 방과 AI 로봇 얼굴만 여기서 만든다
@@ -42,12 +42,12 @@ const WORKING = SEATS.map((_, seat) => ({ name: `seat ${seat}`, status: "working
 
 // 옷은 역할 색. 팀원은 lounge-members.ts의 머리, AI는 로봇 얼굴
 const AI_LOOKS = new Map(
-  ROLES.map(({ code, shirt }): [string, Look] => [code, { hair: "#cbd5e1", hairStyle: 2, shirt, hand: "#cbd5e1", headwear: <RobotHead color={shirt} /> }]),
+  ROLES.map(({ id, uniform }): [string, Look] => [id, { hair: "#cbd5e1", hairStyle: 2, shirt: uniform, hand: "#cbd5e1", headwear: <RobotHead color={uniform} /> }]),
 );
 
 function lookOf({ role, member }: Occupant): Look {
   const person = member && MEMBERS.find(({ id }) => id === member.member_id);
-  return person ? { hair: person.hair, hairStyle: person.hairStyle, shirt: role.shirt } : AI_LOOKS.get(role.code)!;
+  return person ? { hair: person.hair, hairStyle: person.hairStyle, shirt: role.uniform } : AI_LOOKS.get(role.id)!;
 }
 
 export function Workshop3D({

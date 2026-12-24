@@ -1,6 +1,7 @@
 # [추가 12/18] POST /seoul/allocation 요청·응답 모양 (Pydantic, 키는 영어 snake_case)
 # AllocationParams = 본문(화면 시뮬레이션 설정, 교수님 allocation_request.py와 이름·입력 범위가 같다)
 #   [교수님 코드와 다른 곳 12/18] objective(배분 기준)가 더 있다. 보내지 않으면 교수님 방식(log_regression)
+#   [교수님 코드와 다른 곳 12/23] 목표·최소·최대에 위쪽 한도가 있다 (화면 슬라이더의 최댓값과 같다. 너무 큰 값은 계산이 오래 걸린다)
 # AllocationResult = 응답 (교수님 allocation_result.py(c68fd6b)와 필드가 같다). 프론트 app/seoul-cctv/simulation-form.tsx의 타입과 필드명이 같다
 #   [교수님 코드와 다른 곳 12/18] objective(배분 기준)·checks(검증 3개)가 더 있다
 from typing import Literal
@@ -17,9 +18,9 @@ ObjectiveName = Literal["log_regression", "arrest_gap", "linear_regression"]
 
 class AllocationParams(BaseModel):
     year: int = Field(ge=1, le=9999)  # 배분 연도
-    total: int = Field(ge=1)  # 신규 설치 목표(대)
-    minimum: int = Field(ge=0)  # 자치구별 최소(대)
-    maximum: int = Field(ge=1)  # 자치구별 최대(대)
+    total: int = Field(ge=1, le=5000)  # 신규 설치 목표(대)
+    minimum: int = Field(ge=0, le=200)  # 자치구별 최소(대)
+    maximum: int = Field(ge=1, le=200)  # 자치구별 최대(대)
     strategy: StrategyName  # 배분 전략
     objective: ObjectiveName = "log_regression"  # 배분 기준
 

@@ -20,7 +20,7 @@ class RepositoryPort(ABC):
     async def read_member(self, token: str, login_email: str) -> dict | None:
         ...
 
-    # 접속 줄 넣기 (이미 있으면 바꿈): {"user_id", "name", "place", "stack", "last_seen_at"}
+    # 접속 줄 넣기 (이미 있으면 바꿈): {"user_id", "name", "place", "role", "stacks", "last_seen_at"}
     @abstractmethod
     async def save_presence(self, token: str, row: dict) -> None:
         ...
@@ -32,4 +32,14 @@ class RepositoryPort(ABC):
     # since 뒤에 알린 팀원만, 번호 순서대로
     @abstractmethod
     async def read_present(self, token: str, since: datetime) -> list[dict]:
+        ...
+
+    # [추가 12/24] 채팅 글 넣기: {"user_id", "name", "text"}
+    @abstractmethod
+    async def save_message(self, token: str, row: dict) -> None:
+        ...
+
+    # [추가 12/24] 최근 글부터 limit개
+    @abstractmethod
+    async def read_messages(self, token: str, limit: int) -> list[dict]:
         ...

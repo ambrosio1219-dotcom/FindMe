@@ -1,5 +1,5 @@
 import type { Spot } from "@/components/office-motion";
-import { ROLES, teamRoles, type Role } from "@/components/workshop-stacks";
+import { ROLES, roleOf, type Role } from "@/components/workshop-roles";
 import type { PresentMember } from "@/lib/presence-store";
 
 // [추가 12/23] 작업장(app/workshop/page.tsx) 방 4개와 방마다 앉는 사람
@@ -28,14 +28,13 @@ export const SEATS: Spot[] = [
 
 export type Occupant = { role: Role; member?: PresentMember }; // member가 없으면 AI
 
-const EXTRA_ROLE = ROLES.find(({ code }) => code === "DEV")!; // 네 역할이 다 찬 방의 남은 한 자리
-
-// 방의 자리 5개에 앉은 사람 (SEATS 순서). AI는 그 방의 팀원이 맡지 않은 역할부터 채운다
+// 방의 자리 5개에 앉은 사람 (SEATS 순서). AI는 그 방의 팀원이 맡지 않은 역할을 ROLES 순서대로 채운다
+// [수정 12/24] 역할은 6개인데 자리는 5개라, 방마다 역할이 적어도 하나는 빈다
 export function occupantsOf(room: WorkshopRoom, members: PresentMember[]): Occupant[] {
   const seated = SEATS.map((_, seat): Occupant | null => {
     const member = members.find(({ member_id, place }) => member_id === room.memberIds[seat] && place === "workshop");
-    return member?.stack ? { role: teamRoles(member.stack).mine, member } : null;
+    return member?.role ? { role: roleOf(member.role), member } : null;
   });
-  const rest = [...ROLES.filter((role) => !seated.some((occupant) => occupant?.role === role)), EXTRA_ROLE];
+  const rest = ROLES.filter((role) => !seated.some((occupant) => occupant?.role === role));
   return seated.map((occupant) => occupant ?? { role: rest.shift()! });
 }

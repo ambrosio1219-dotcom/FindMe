@@ -3,6 +3,7 @@
 #   maximize Σ 한계 효과(i, 최소 + k) × y(i, k)   조건 Σ y = total - 25 × 최소, y는 0 또는 1
 # 효과가 줄어드는(로그) 모델도 선형식으로 풀 수 있다. 효과는 화면에서 고른 배분 기준(GainService.gain)
 # scipy의 milp(HiGHS)로 푼다. scipy·numpy는 요청 때 불러온다(import main을 가볍게 유지)
+# [교수님 코드와 다른 곳 12/23] HiGHS의 준비 단계(presolve)를 끄고 시간 상한을 둔다. 준비 단계에서만 20초 넘게 걸렸고, 끄면 같은 배분이 1초 안에 나온다
 from ..entities.allocation_request import AllocationRequest
 from .allocation_strategy import AllocationStrategy
 
@@ -27,6 +28,7 @@ class IntegerProgrammingStrategy(AllocationStrategy):
             constraints=LinearConstraint(np.ones((1, values.size)), remaining, remaining),
             integrality=np.ones(values.size),
             bounds=Bounds(0, 1),
+            options={"presolve": False, "time_limit": 10},  # 준비 단계에서는 시간 상한(초)이 지켜지지 않아 같이 둔다
         )
         if not result.success:
             raise ValueError("정수계획법으로 배분안을 찾지 못했습니다.")

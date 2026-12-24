@@ -8,7 +8,7 @@ from spokes.guest.mail.use_cases.dtos.mail_dto import EMAIL_PATTERN
 
 # POST /login 본문 (교수님은 학생 아이디 로그인 StudentLogin)
 class Credentials(BaseModel):
-    email: str
+    email: str = Field(max_length=254)
     password: str
 
 

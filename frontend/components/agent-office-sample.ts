@@ -62,6 +62,14 @@ export const PERSONA_MANAGER = "Miro";
 export const PERSONA_PATH = "/admin/persona";
 // [추가 12/23] 게이머: 매일 아침 듀엣(Claude Duet) 루틴이 메일로 보내는 "[개발 보고]"를 맡는다. 사무실에서 이 캐릭터를 누르면 메일함에서 가장 최근 보고가 열림
 export const GAMER = "Kai";
+// [추가 12/24] 오케스트레이터: 일을 받아 알맞은 팀에 나눠 주고 결과를 모으는 지휘자. 어느 팀에도 속하지 않아 ROOMS에 넣지 않고 라운지(5팀 전체 보기) 앞쪽 지휘석에 둔다
+// 백엔드 자리는 backend/hub/orchestrator (아직 뼈대라 실제로 일을 나눠 주지는 않음)
+export const ORCHESTRATOR: Agent = {
+  name: "헤드헌터",
+  role: "오케스트레이터",
+  status: "ready",
+  note: "맡길 일을 기다리고 있어요. 알맞은 팀을 찾아 나눠 줄게요.",
+};
 
 export const ROOMS: Room[] = [
   {
